@@ -2076,7 +2076,7 @@
     function drawWordSep(g, cx, cy, size) {
         var img = GLYPH_IMG['/'];
         if (!img) return;
-        var h = size * 0.94;
+        var h = size * 0.62;
         var w = h * (img.width / img.height);
         g.save();
         g.globalAlpha = 0.92;

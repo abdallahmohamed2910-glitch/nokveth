@@ -961,3 +961,12 @@ html.one-on body {
     .nk-intro-name { text-shadow: 0 0 24px rgba(255, 84, 73, .55); }
     .one-page.is-opening { animation: none; }
 }
+
+/* the word separator: the card's own stroke, shorter than the letters and centred on the line */
+.one-wsep img { display: block; height: 17px !important; width: auto !important; filter: invert(1) !important; }
+.one-glyphword .one-wsep img,
+.one-answerstrip .one-wsep img { height: 19px !important; }
+.one-chaltext .one-wsep img { height: 24px !important; }
+.one-tipsym .one-wsep img { height: 17px !important; }
+.one-cardg .one-wsep img { height: 33px !important; }
+.one-key-sep img { height: 16px !important; }
