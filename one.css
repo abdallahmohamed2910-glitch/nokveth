@@ -970,3 +970,10 @@ html.one-on body {
 .one-tipsym .one-wsep img { height: 17px !important; }
 .one-cardg .one-wsep img { height: 33px !important; }
 .one-key-sep img { height: 16px !important; }
+
+/* once the answer is shown, the cipher gives up room so the answer stays on screen */
+.one-chal.is-revealed { overflow-y: auto; overscroll-behavior: contain; }
+.one-chal.is-revealed .one-chaltext { max-height: 16vh; }
+.one-chal.is-revealed .one-chalglyphs { max-height: 22vh; overflow-y: auto; overscroll-behavior: contain; }
+.one-chal.is-revealed .one-kbhost { max-height: 24vh; overflow-y: auto; overscroll-behavior: contain; }
+.one-chal.is-revealed .one-sol { max-height: 22vh; overflow-y: auto; }

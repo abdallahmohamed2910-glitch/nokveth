@@ -925,6 +925,7 @@
         box.appendChild(levels);
 
         var chal = el('div', 'one-chal');
+        ui.chalBox = chal;
 
         ui.chalText = el('div', 'one-chaltext');
         ui.chalText.hidden = true;
@@ -956,6 +957,12 @@
         ui.chalKb.hidden = true;
         chal.appendChild(ui.chalKb);
 
+        ui.mark = el('div', 'one-mark');
+        chal.appendChild(ui.mark);
+        ui.sol = el('div', 'one-sol');
+        ui.sol.hidden = true;
+        chal.appendChild(ui.sol);
+
         var row = el('div', 'one-chalrow');
         ui.chalRow = row;
         var newBtn = el('button', 'one-btn', 'تحدي جديد');
@@ -971,12 +978,6 @@
         row.appendChild(solveBtn);
         row.appendChild(checkBtn);
         chal.appendChild(row);
-
-        ui.mark = el('div', 'one-mark');
-        chal.appendChild(ui.mark);
-        ui.sol = el('div', 'one-sol');
-        ui.sol.hidden = true;
-        chal.appendChild(ui.sol);
 
         ui.chalAch = el('button', 'one-btn one-makego', 'صورة الإنجاز');
         ui.chalAch.type = 'button';
@@ -1101,6 +1102,10 @@
         ui.mark.className = 'one-mark';
         ui.sol.textContent = '';
         ui.sol.hidden = true;
+        if (ui.chalBox) {
+            ui.chalBox.classList.remove('is-revealed');
+            ui.chalBox.style.maxHeight = '';
+        }
         fitSoon();
     }
 
@@ -1114,7 +1119,13 @@
             ui.sol.classList.remove('is-glyphs');
             ui.sol.textContent = state.chalWord;
         }
+        if (ui.chalBox) {
+            ui.chalBox.classList.add('is-revealed');
+            var room = window.innerHeight - ui.chalBox.getBoundingClientRect().top - 10;
+            if (room > 140) ui.chalBox.style.maxHeight = Math.round(room) + 'px';
+        }
         ui.sol.hidden = false;
+        try { ui.sol.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* older engines */ }
     }
 
     function checkChallenge() {
@@ -1122,7 +1133,13 @@
         var answer = symbols
             ? normSym(encodeSymbols(state.chalLetters || ''))
             : squash(ui.chalIn.value || '');
-        if (!answer) return;
+        if (!answer) {
+            ui.mark.className = 'one-mark no';
+            ui.mark.textContent = '✗';
+            ui.sol.hidden = true;
+            try { ui.chalIn.focus(); } catch (e) { /* older engines */ }
+            return;
+        }
         var right = symbols
             ? normSym(encodeSymbols(state.chalWord))
             : squash(state.chalWord);
@@ -1655,7 +1672,13 @@
         checkBtn.addEventListener('click', function () {
             if (!playState || playState.done) return;
             var given = playState.data.dir === 'B' ? playLetters : (answer.value || '');
-            if (!given.trim()) return;
+            if (!given.trim()) {
+                verdict.className = 'one-verdict no';
+                verdict.textContent = 'اكتب إجابتك الأول';
+                try { verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* older engines */ }
+                if (playState.data.dir !== 'B') answer.focus();
+                return;
+            }
             var ok = playState.data.dir === 'B'
                 ? normSym(encodeSymbols(given)) === normSym(playState.data.symbols)
                 : squash(given) === squash(playState.data.arabic);
