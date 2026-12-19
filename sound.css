@@ -26,6 +26,12 @@
 }
 
 .nk-say:active { transform: scale(.9); }
+
+.nk-say.nk-say-playing {
+    background: var(--nk-ivory, #f6efe6);
+    color: var(--nk-red, #e0342f);
+    transform: scale(1.06);
+}
 .nk-say:focus-visible { outline: 2px solid var(--nk-red-hot, #ff4a3d); outline-offset: 2px; }
 
 /* third switch: the written pronunciation under each symbol */

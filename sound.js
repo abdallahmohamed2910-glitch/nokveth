@@ -139,6 +139,7 @@
                 src.buffer = buf;
                 src.connect(master);
                 src.start(at);
+                mark(item.el, (at - c.currentTime) * 1000, buf.duration * 1000);
                 at += buf.duration;
                 started = true;
                 gap = 0;
@@ -162,10 +163,20 @@
             var el = new Audio(clipUrl(item.id));
             el.onended = next;
             el.onerror = next;
+            if (item.el) mark(item.el, 0, 400);
             var p = el.play();
             if (p && p.catch) p.catch(next);
         }
         next();
+    }
+
+    /* keep a light on whatever is sounding right now */
+    function mark(el, delay, length) {
+        if (!el) return;
+        window.setTimeout(function () {
+            el.classList.add('nk-say-playing');
+            window.setTimeout(function () { el.classList.remove('nk-say-playing'); }, Math.max(120, length));
+        }, Math.max(0, delay));
     }
 
     function flash(el) {
@@ -177,7 +188,7 @@
     function playOne(id, el) {
         if (!id) return;
         flash(el);
-        run([{ id: id }]);
+        run([{ id: id, el: el }]);
     }
 
     /* One entry per symbol in reading order; {gap} marks a word separator. */
