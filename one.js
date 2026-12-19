@@ -399,8 +399,7 @@
         var tools = el('div', 'one-tools');
         ui.transBtn = el('button', 'one-tool', 'الترجمة');
         ui.printBtn = el('button', 'one-tool', 'طبع الشفرة');
-        ui.cardBtn = el('button', 'one-tool', 'الشفرة كاملة');
-        [ui.transBtn, ui.printBtn, ui.cardBtn].forEach(function (b) {
+        [ui.transBtn, ui.printBtn].forEach(function (b) {
             b.type = 'button';
             tools.appendChild(b);
         });
@@ -411,7 +410,6 @@
             ui.transBtn.classList.toggle('is-on', state.showAnswer);
         });
         ui.printBtn.addEventListener('click', function () { openPoster(); });
-        ui.cardBtn.addEventListener('click', function () { openCard(); });
         ui.out.appendChild(tools);
         box.appendChild(ui.out);
 
