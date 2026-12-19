@@ -105,19 +105,31 @@
     function decode(text) {
         var src = String(text).replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); });
 
-        var byWord = src.split(/\s+/).filter(Boolean);
-        var numeric = '';
-        var numericOk = false;
-        byWord.forEach(function (w) {
-            if (/^[vV]$/.test(w)) { numeric += 'ء'; numericOk = true; return; }
-            var m = w.match(/^(\d)([.,]*)$/);
-            if (!m) return;
-            var up = (m[2].match(/\./g) || []).length;
-            var down = (m[2].match(/,/g) || []).length;
-            var letter = LETTER_OF[m[1] + '.' + up + ',' + down];
-            if (letter) { numeric += letter; numericOk = true; }
-        });
-        if (numericOk) return numeric;
+        /* the numeric code, written with or without spaces between letters */
+        if (/[0-9]/.test(src)) {
+            var digits = '';
+            var got = false;
+            var p = 0;
+            while (p < src.length) {
+                var ch = src[p];
+                if (/[0-9]/.test(ch)) {
+                    p += 1;
+                    var up = 0;
+                    var down = 0;
+                    while (p < src.length && (src[p] === '.' || src[p] === ',')) {
+                        if (src[p] === ',') down += 1; else up += 1;
+                        p += 1;
+                    }
+                    var found = LETTER_OF[ch + '.' + up + ',' + down];
+                    if (found) { digits += found; got = true; }
+                    continue;
+                }
+                if (ch === 'V' || ch === 'v') { digits += 'ء'; got = true; p += 1; continue; }
+                if (/\s/.test(ch)) digits += ' ';
+                p += 1;
+            }
+            if (got) return digits.replace(/\s+/g, ' ').trim();
+        }
 
         var out = '';
         var i = 0;
@@ -250,15 +262,15 @@
     var TOUR = [
         { t: 'الموقع ده إيه', p: 'Nokveth شفرة: بتحوّل الكلام العربي لرموز، وبترجّع الرموز عربي.' },
         { t: 'عربي ← شفرة', p: 'اكتب «نوكفيث» في الخانة، تطلع لك رموزها في سطر تحت.' },
-        { t: 'شفرة ← عربي', p: 'الصق كود زي «2, 1... 9 8 2,, 2..» في الخانة، تطلع لك «نوكفيث».' },
+        { t: 'شفرة ← عربي', p: 'الصق كود زي «2, 1... 9 8 2,, 2..» في الخانة، ودوس «الترجمة» تطلع لك «نوكفيث».' },
         { t: 'فك صورة', p: 'دوس «صورة» واختار صورة فيها شفرة. الصورة تفضل ظاهرة والكلمة تطلع تحتها.' },
         { t: 'تعلم', p: 'كل حرف ورمزه. دوس على أي حرف تسمع صوته. وتحت: الاختيارات، الرموز المتشابهة كل مجموعة لوحدها.' },
         { t: 'تحدي عشوائي', p: 'الموقع يعرض شفرة عشوائية بثلاث صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل».' },
-        { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك وهو يتفك لوحده.' },
+        { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك، ودوس «الترجمة» تشوف الكلمة.' },
         { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة، وتكتب توقيعك وتحفظها، «الشفرة كاملة» كارت صورة بنطق أو من غيره. والكيبورد المخفي بيفتح الرموز.' }
     ];
 
-    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open' };
+    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open', showTrans: false };
     var ui = {};
 
     function el(tag, cls, text) {
@@ -385,11 +397,18 @@
         ui.out.appendChild(ui.value);
 
         var tools = el('div', 'one-tools');
+        ui.transBtn = el('button', 'one-tool', 'الترجمة');
         ui.printBtn = el('button', 'one-tool', 'طبع الشفرة');
         ui.cardBtn = el('button', 'one-tool', 'الشفرة كاملة');
-        [ui.printBtn, ui.cardBtn].forEach(function (b) {
+        [ui.transBtn, ui.printBtn, ui.cardBtn].forEach(function (b) {
             b.type = 'button';
             tools.appendChild(b);
+        });
+        ui.transBtn.addEventListener('click', function () {
+            if (!ui.answer) return;
+            state.showAnswer = !state.showAnswer;
+            ui.answer.hidden = !state.showAnswer;
+            ui.transBtn.classList.toggle('is-on', state.showAnswer);
         });
         ui.printBtn.addEventListener('click', function () { openPoster(); });
         ui.cardBtn.addEventListener('click', function () { openCard(); });
@@ -534,22 +553,35 @@
         ui.out.hidden = true;
         ui.value.textContent = '';
         ui.copyText = '';
+        ui.answer = null;
+        state.showAnswer = false;
         state.word = '';
         state.mode = '';
     }
 
+    /* a code gives the Arabic back, but it stays behind «الترجمة» */
     function showArabic(text) {
         state.word = text;
         state.mode = 'read';
-        ui.value.textContent = '';
-        ui.value.appendChild(el('div', 'one-arabic', text));
+        state.showAnswer = false;
         ui.copyText = text;
+        ui.value.textContent = '';
+        ui.answer = el('div', 'one-arabic', text);
+        ui.answer.hidden = true;
+        ui.value.appendChild(ui.answer);
+        if (ui.transBtn) {
+            ui.transBtn.hidden = false;
+            ui.transBtn.classList.remove('is-on');
+        }
         ui.out.hidden = false;
     }
 
     function showGlyphs(text) {
         state.word = text;
         state.mode = 'write';
+        state.showAnswer = false;
+        ui.answer = null;
+        if (ui.transBtn) { ui.transBtn.hidden = true; ui.transBtn.classList.remove('is-on'); }
         ui.copyText = encodeDigits(text);
         var wrap = el('div', 'one-glyphs');
         String(text).split('\n').forEach(function (raw) {
@@ -954,6 +986,17 @@
         ui.codeValue = el('div', 'one-value');
         ui.codeOut.appendChild(ui.codeValue);
         var tools = el('div', 'one-tools');
+        var codeTrans = el('button', 'one-tool', 'الترجمة');
+        codeTrans.type = 'button';
+        codeTrans.hidden = true;
+        codeTrans.addEventListener('click', function () {
+            if (!ui.codeAnswer) return;
+            ui.codeShown = !ui.codeShown;
+            ui.codeAnswer.hidden = !ui.codeShown;
+            codeTrans.classList.toggle('is-on', ui.codeShown);
+        });
+        ui.codeTrans = codeTrans;
+        tools.appendChild(codeTrans);
         var copyBtn = el('button', 'one-tool', 'نسخ');
         copyBtn.type = 'button';
         copyBtn.addEventListener('click', function () {
@@ -991,8 +1034,12 @@
 
     function showCodeArabic(text) {
         ui.codeWord = text;
+        ui.codeShown = false;
         ui.codeValue.textContent = '';
-        ui.codeValue.appendChild(el('div', 'one-arabic', text));
+        ui.codeAnswer = el('div', 'one-arabic', text);
+        ui.codeAnswer.hidden = true;
+        ui.codeValue.appendChild(ui.codeAnswer);
+        if (ui.codeTrans) { ui.codeTrans.hidden = false; ui.codeTrans.classList.remove('is-on'); }
         ui.codeOut.hidden = false;
     }
 
@@ -1018,6 +1065,7 @@
 
         var row = el('div', 'one-cardg');
         state.word.split('').forEach(function (letter) {
+            if (/\s/.test(letter)) { row.appendChild(el('span', 'one-gap')); return; }
             var img = glyphImg(letter, false);
             if (img) row.appendChild(img);
         });
@@ -1181,20 +1229,23 @@
         if (!btn) return '';
         var before = (document.querySelector('.nk-shotimg') || {}).src || '';
         btn.click();
-        for (var i = 0; i < 60; i += 1) {
+        for (var i = 0; i < 90; i += 1) {
             await wait(160);
             var im = document.querySelector('.nk-shotimg');
+            var idle = !btn.disabled && btn.textContent.trim() !== 'بجهز الصورة…';
             if (im && im.src && im.src !== before) return im.src;
+            if (im && im.src && idle && i > 6) return im.src;
         }
         var last = document.querySelector('.nk-shotimg');
         return last ? last.src : '';
     }
 
-    /* the old poster carries the glyphs and the signature. The Arabic word goes
-       under the glyphs, in the space the card leaves free. */
-    function composeWord(url) {
+    /* the poster comes from the page itself: glyphs, frame, signature. When the
+       translation is asked for, the word is written in the empty space the card
+       leaves under the signature. */
+    function composeWord(url, withWord) {
         return new Promise(function (resolve) {
-            if (!state.word) { resolve(url); return; }
+            if (!state.word || !withWord) { resolve(url); return; }
             var im = new Image();
             im.onload = function () {
                 try {
@@ -1204,33 +1255,21 @@
                     var g = c.getContext('2d');
                     g.drawImage(im, 0, 0);
 
-                    var data = g.getImageData(0, 0, c.width, c.height).data;
-                    var lowest = 0;
-                    for (var y = c.height - 1; y > 0 && !lowest; y -= 1) {
-                        for (var x = 0; x < c.width; x += 2) {
-                            var i = (y * c.width + x) * 4;
-                            if (data[i] > 150 && data[i + 1] < 110 && data[i + 2] < 110) { lowest = y; break; }
-                        }
-                    }
-                    var top = lowest ? lowest + 26 : 900;
-                    if (top > 1040) { resolve(url); return; }
-
                     g.textAlign = 'center';
                     g.direction = 'rtl';
-                    g.textBaseline = 'top';
+                    g.textBaseline = 'middle';
                     g.fillStyle = '#f6efe6';
                     var font = function (s) {
                         return s + 'px "Noto Naskh Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif';
                     };
-                    var size = 40;
+                    var size = 44;
                     var max = c.width - 320;
                     g.font = font(size);
-                    while (size > 18 && (g.measureText(state.word).width > max || top + size > 1060)) {
+                    while (size > 20 && g.measureText(state.word).width > max) {
                         size -= 2;
                         g.font = font(size);
                     }
-                    if (top + size > 1060) { resolve(url); return; }
-                    g.fillText(state.word, c.width / 2, top);
+                    g.fillText(state.word, c.width / 2, 1245);
                     resolve(c.toDataURL('image/png'));
                 } catch (e) { resolve(url); }
             };
@@ -1269,10 +1308,13 @@
         wrap.appendChild(sig);
 
         var row = el('div', 'one-posterrow');
+        var trans = el('button', 'one-btn' + (state.showTrans ? ' is-on' : ''), 'الترجمة');
+        trans.type = 'button';
         var save = el('button', 'one-btn one-btn-primary', 'حفظ الصورة');
         save.type = 'button';
         var close = el('button', 'one-btn', 'اقفل');
         close.type = 'button';
+        row.appendChild(trans);
         row.appendChild(save);
         row.appendChild(close);
         wrap.appendChild(row);
@@ -1286,10 +1328,16 @@
             if (busy) { again = true; return; }
             busy = true;
             var url = await buildShot(sig.value);
-            if (url) img.src = await composeWord(url);
+            if (url) img.src = await composeWord(url, state.showTrans);
             busy = false;
             if (again) { again = false; paint(); }
         };
+
+        trans.addEventListener('click', function () {
+            state.showTrans = !state.showTrans;
+            trans.classList.toggle('is-on', state.showTrans);
+            paint();
+        });
 
         save.addEventListener('click', function () {
             if (img.src) saveDataUrl(img.src, 'nokveth.png');

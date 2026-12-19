@@ -200,11 +200,11 @@ html.one-on body {
 
 .one-arabic { font-size: 27px; line-height: 1.5; color: #fdf8f2; }
 
-.one-glyphs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; width: 100%; }
+.one-glyphs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; }
 
-.one-gap { display: inline-block; width: 14px; }
+.one-gap { display: inline-block; width: 22px; }
 
-.one-glyphword { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; direction: ltr; }
+.one-glyphword { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; direction: rtl; unicode-bidi: isolate; }
 
 .one-glyphword img { height: 30px !important; width: auto !important; filter: invert(1) !important; display: block; }
 
@@ -330,7 +330,7 @@ html.one-on body {
 .one-chal { display: flex; flex-direction: column; gap: 10px; }
 
 .one-chalglyphs {
-    direction: ltr;
+    direction: rtl;
     display: flex;
     justify-content: center;
     gap: 8px;
@@ -420,7 +420,7 @@ html.one-on body {
     color: rgba(246, 239, 230, .5);
 }
 
-.one-cardg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; direction: ltr; }
+.one-cardg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; direction: rtl; }
 
 .one-cardg img { height: 52px !important; width: auto !important; filter: invert(1) !important; display: block; }
 
@@ -497,7 +497,7 @@ html.one-on body {
 
 .one-chalglyphs { gap: 14px; }
 
-.one-chalw { display: flex; gap: 8px; align-items: center; }
+.one-chalw { display: flex; gap: 8px; align-items: center; direction: rtl; }
 
 .one-sol { text-align: center; font-size: 19px; line-height: 1.6; color: #fdf8f2; letter-spacing: .5px; }
 
@@ -583,3 +583,17 @@ html.one-on body {
 .one-sig:focus { border-color: rgba(232, 60, 51, .5); }
 
 .one-posterrow { display: flex; gap: 8px; justify-content: flex-end; }
+
+.one-posterrow .one-btn.is-on {
+    background: linear-gradient(#e83c33, #bf2a24);
+    border-color: rgba(232, 60, 51, .8);
+    color: #fff8f4;
+    font-weight: 600;
+}
+
+.one-tool.is-on {
+    background: linear-gradient(#e83c33, #bf2a24);
+    border-color: rgba(232, 60, 51, .8);
+    color: #fff8f4;
+    font-weight: 600;
+}
