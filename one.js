@@ -275,13 +275,14 @@
         });
     }
 
-    /* how the letter is said, in Latin letters, for the printed key */
-    var SAY = {
-        'ا': 'a', 'ب': 'ba', 'ت': 'ta', 'ث': 'tha', 'ج': 'ja', 'ح': 'ha', 'خ': 'kha',
-        'د': 'da', 'ذ': 'dha', 'ر': 'ra', 'ز': 'za', 'س': 'sa', 'ش': 'sha', 'ص': 'sa',
-        'ض': 'da', 'ط': 'ta', 'ظ': 'za', 'ع': 'a', 'غ': 'gha', 'ف': 'fa', 'ق': 'qa',
-        'ك': 'ka', 'ل': 'la', 'م': 'ma', 'ن': 'no', 'ه': 'ha', 'و': 'wa', 'ي': 'ya'
-    };
+    /* how the symbol is said: «اه» for the shape, «نو» for each dot above, «را» for each dot below */
+    function sayText(letter) {
+        var d = DOTS[letter] || [0, 0];
+        var out = 'اه';
+        for (var i = 0; i < d[0]; i += 1) out += ' نو';
+        for (var j = 0; j < d[1]; j += 1) out += ' را';
+        return out;
+    }
 
     /* how the symbol itself is said: where its dots sit around the shape */
     function dotsText(letter) {
@@ -380,8 +381,8 @@
                     if (withPron) {
                         y += ls + 4;
                         g.fillStyle = 'rgba(246, 239, 230, .45)';
-                        g.font = '500 17px Aime, Georgia, serif';
-                        g.fillText(SAY[letter] || '', cx, y + ps / 2);
+                        g.font = naskh(19);
+                        g.fillText(sayText(letter), cx, y + ps / 2);
                     }
                     g.direction = 'ltr';
                 });
