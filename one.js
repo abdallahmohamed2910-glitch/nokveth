@@ -328,17 +328,13 @@
             try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
             g.fillStyle = 'rgba(232, 64, 47, .9)';
             g.fillRect(W / 2 - 76, 202, 152, 2);
-            g.fillStyle = 'rgba(246, 239, 230, .86)';
-            g.font = '600 33px Aime, Georgia, serif';
-            try { g.letterSpacing = '9px'; } catch (e) { /* older engines */ }
-            g.fillText('NOKVETH CIPHER', W / 2, 250);
-            try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
+
 
             var left = 92;
             var right = W - 92;
             var cols = 6;
             var cellW = (right - left) / cols;
-            var top = 300;
+            var top = 250;
             var bottom = H - 128;
             var blockH = (bottom - top) / rows.length;
 
