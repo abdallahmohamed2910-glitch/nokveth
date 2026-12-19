@@ -1,0 +1,83 @@
+/* Nokveth · easy layer
+   Only what the user needs: the title, the box, the result, the keyboard and
+   the essential switches. No side notes, no captions, no explanatory lines. */
+
+/* every note, caption, hint and side bar the page used to carry */
+.file-fact,
+.file-p,
+.file-caption,
+.file-callout,
+.nk-hint,
+.nk-padlabel,
+.nk-or,
+.nk-learnsub,
+.nk-textout {
+    display: none !important;
+}
+
+/* the result appears as soon as there is something to read */
+.nk-out:has(.nk-empty),
+.nk-result:has(.nk-empty) {
+    display: none !important;
+}
+
+/* one row for the two actions: «صورة الشفرة» and «نسخ» */
+.nk-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.nk-actions .nk-btn-primary {
+    flex: 1 1 auto;
+    margin-top: 0 !important;
+}
+
+.nk-actions .nk-copy {
+    flex: 0 0 auto;
+}
+
+/* the signature stays, as one quiet line */
+.nk-name {
+    margin-top: 8px;
+}
+
+.nk-name .nk-label {
+    font-size: 10px;
+    opacity: .5;
+}
+
+/* صورة: one primary action, «من المعرض» a quiet link beside it */
+.nk-btns .nk-btn-lg:not(.nk-btn-primary) {
+    background: none;
+    border: none;
+    opacity: .6;
+    font-size: 12px;
+    padding: 8px 6px;
+}
+
+/* a row that holds a single small button reads as a quiet link (تعلّم) */
+.nk-btns:has(> .nk-btn:only-child) .nk-btn {
+    background: none;
+    border: none;
+    opacity: .55;
+    font-size: 11px;
+    padding: 4px;
+}
+
+/* the key sheet's own button is one more small control, not a headline */
+.nk-btns .nk-btn-sm.nk-btn-primary {
+    background: var(--nk-panel-2, #171112);
+    color: var(--nk-ivory, #f6efe6);
+    box-shadow: inset 0 0 0 1px var(--nk-line, rgba(246, 239, 230, .16));
+}
+
+/* comfortable rhythm instead of stacked boxes */
+.nk-panel {
+    gap: 10px;
+}
+
+.nk-body {
+    gap: 8px;
+}

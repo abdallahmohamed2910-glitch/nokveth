@@ -46,10 +46,13 @@
 
     /* the Arabic keyboard, exactly as the owner reads it: three rows, then space and backspace.
        لا / ى / ة have no symbol in the cipher, so their slot stays empty and held. */
+    /* the owner's keyboard, read left to right: ض first on the left, ج on the
+       right, and the delete key closes the third row on the right. No empty
+       slots: every key carries a letter. */
     var ROWS = [
-        ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج', 'د'],
+        ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج'],
         ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك', 'ط'],
-        ['ذ', 'ء', 'ؤ', 'ر', 'لا', 'ى', 'ة', 'و', 'ز', 'ظ']
+        ['ذ', 'ء', 'ء', 'ر', 'ت', 'ي', 'و', 'ز', 'ظ', 'د']
     ];
 
     /* letter -> [clip id, written pronunciation] */
@@ -312,43 +315,47 @@
         el.focus();
     }
 
+    function keyButton(letter) {
+        var key = document.createElement('button');
+        key.type = 'button';
+        key.className = 'nk-kb-key';
+        var glyph = GLYPHS[letter];
+        if (glyph) {
+            var img = document.createElement('img');
+            img.src = 'data:image/png;base64,' + glyph;
+            img.alt = letter;
+            key.appendChild(img);
+            key.setAttribute('data-letter', letter);
+            key.setAttribute('aria-label', 'رمز ' + letter);
+            key.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                insertLetter(letter);
+            });
+        } else {
+            key.className = 'nk-kb-key nk-kb-blank';
+            key.disabled = true;
+            key.setAttribute('aria-hidden', 'true');
+        }
+        return key;
+    }
+
     function buildKeyboard() {
         var panel = document.createElement('div');
         panel.className = 'nk-kb';
-        panel.setAttribute('dir', 'rtl');
+        panel.setAttribute('dir', 'ltr');
 
+        var lines = [];
         ROWS.forEach(function (row) {
             var line = document.createElement('div');
             line.className = 'nk-kb-row';
             row.forEach(function (letter) {
-                var key = document.createElement('button');
-                key.type = 'button';
-                key.className = 'nk-kb-key';
-                var glyph = GLYPHS[letter];
-                if (glyph) {
-                    var img = document.createElement('img');
-                    img.src = 'data:image/png;base64,' + glyph;
-                    img.alt = letter;
-                    key.appendChild(img);
-                    key.setAttribute('data-letter', letter);
-                    key.setAttribute('aria-label', 'رمز ' + letter);
-                    key.addEventListener('click', function (ev) {
-                        ev.preventDefault();
-                        insertLetter(letter);
-                    });
-                } else {
-                    key.className = 'nk-kb-key nk-kb-blank';
-                    key.disabled = true;
-                    key.setAttribute('aria-hidden', 'true');
-                }
-                line.appendChild(key);
+                line.appendChild(keyButton(letter));
             });
+            lines.push(line);
             panel.appendChild(line);
         });
 
-        var bottom = document.createElement('div');
-        bottom.className = 'nk-kb-row nk-kb-bottom';
-
+        /* the delete key closes the third row, on the right */
         var back = document.createElement('button');
         back.type = 'button';
         back.className = 'nk-kb-key nk-kb-bksp';
@@ -358,6 +365,10 @@
             ev.preventDefault();
             deleteBack();
         });
+        if (lines.length) lines[lines.length - 1].appendChild(back);
+
+        var bottom = document.createElement('div');
+        bottom.className = 'nk-kb-row nk-kb-bottom';
 
         var space = document.createElement('button');
         space.type = 'button';
@@ -369,8 +380,18 @@
             insertLetter(' ');
         });
 
-        bottom.appendChild(back);
+        var enter = document.createElement('button');
+        enter.type = 'button';
+        enter.className = 'nk-kb-key nk-kb-enter';
+        enter.setAttribute('aria-label', 'سطر جديد');
+        enter.textContent = '↵';
+        enter.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            insertLetter('\n');
+        });
+
         bottom.appendChild(space);
+        bottom.appendChild(enter);
         panel.appendChild(bottom);
         return panel;
     }
@@ -380,6 +401,239 @@
         if (!input || !input.parentElement) return;
         if (input.parentElement.querySelector('.nk-kb')) return;
         input.insertAdjacentElement('afterend', buildKeyboard());
+    }
+
+
+    /* ---- كارت المفتاح: the same card, with the pronunciation written in ---- */
+
+    var FAMILIES = [
+        { name: 'العصاية', letters: ['ا', 'د', 'ذ', 'ر', 'ز', 'و'] },
+        { name: 'القوس', letters: ['ب', 'ت', 'ث', 'ن', 'ي'] },
+        { name: 'الخطاف', letters: ['ح', 'خ', 'ج'] },
+        { name: 'السنان', letters: ['س', 'ش'] },
+        { name: 'الحلقة', letters: ['ص', 'ض'] },
+        { name: 'الشاكوش', letters: ['ط', 'ظ'] },
+        { name: 'القبة', letters: ['ع', 'غ'] },
+        { name: 'المصاصة', letters: ['ف', 'ق'] },
+        { name: 'الزاوية', letters: ['ك', 'ل', 'م', 'ه'] }
+    ];
+
+    var loaded = {};
+
+    function glyphFor(letter) {
+        if (loaded[letter]) return Promise.resolve(loaded[letter]);
+        return new Promise(function (resolve) {
+            var img = new Image();
+            img.onload = function () { loaded[letter] = img; resolve(img); };
+            img.onerror = function () { resolve(null); };
+            img.src = 'data:image/png;base64,' + GLYPHS[letter];
+        });
+    }
+
+    function tinted(img, color) {
+        var c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        var x = c.getContext('2d');
+        x.drawImage(img, 0, 0);
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = color;
+        x.fillRect(0, 0, c.width, c.height);
+        return c;
+    }
+
+    function roundRect(x, left, top, width, height, radius) {
+        x.beginPath();
+        x.moveTo(left + radius, top);
+        x.lineTo(left + width - radius, top);
+        x.quadraticCurveTo(left + width, top, left + width, top + radius);
+        x.lineTo(left + width, top + height - radius);
+        x.quadraticCurveTo(left + width, top + height, left + width - radius, top + height);
+        x.lineTo(left + radius, top + height);
+        x.quadraticCurveTo(left, top + height, left, top + height - radius);
+        x.lineTo(left, top + radius);
+        x.quadraticCurveTo(left, top, left + radius, top);
+        x.closePath();
+    }
+
+    function drawCard() {
+        var every = [];
+        FAMILIES.forEach(function (fam) {
+            fam.letters.forEach(function (letter) { if (GLYPHS[letter] && every.indexOf(letter) < 0) every.push(letter); });
+        });
+
+        return Promise.all([document.fonts.ready].concat(every.map(glyphFor))).then(function () {
+            var W = 1080;
+            var H = 1900;
+            var canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            var x = canvas.getContext('2d');
+
+            var ground = x.createRadialGradient(W / 2, 220, 40, W / 2, 1000, 1500);
+            ground.addColorStop(0, '#240a0b');
+            ground.addColorStop(0.55, '#150809');
+            ground.addColorStop(1, '#080808');
+            x.fillStyle = ground;
+            x.fillRect(0, 0, W, H);
+
+            x.lineWidth = 3;
+            x.strokeStyle = 'rgba(224, 52, 47, .8)';
+            roundRect(x, 26, 26, W - 52, H - 52, 20);
+            x.stroke();
+
+            x.lineWidth = 1.5;
+            x.strokeStyle = 'rgba(224, 52, 47, .34)';
+            roundRect(x, 44, 44, W - 88, H - 88, 14);
+            x.stroke();
+
+            x.textAlign = 'center';
+            x.textBaseline = 'alphabetic';
+            x.direction = 'ltr';
+            x.fillStyle = '#f6efe6';
+            x.font = '500 54px "Season Mix", Georgia, serif';
+            if ('letterSpacing' in x) x.letterSpacing = '9px';
+            x.fillText('NOKVETH', W / 2, 152);
+            if ('letterSpacing' in x) x.letterSpacing = '0px';
+
+            x.fillStyle = '#e0342f';
+            x.fillRect(W / 2 - 80, 180, 160, 3);
+
+            x.direction = 'rtl';
+            x.font = '400 26px "GT America", sans-serif';
+            x.fillStyle = 'rgba(246, 239, 230, .82)';
+            x.fillText('المفتاح', W / 2, 238);
+
+            var top = 310;
+            var pitch = 168;
+
+            FAMILIES.forEach(function (fam, index) {
+                var y = top + index * pitch;
+                var cx = W - 96;
+
+                x.beginPath();
+                x.arc(cx, y, 15, 0, Math.PI * 2);
+                x.fillStyle = '#e0342f';
+                x.fill();
+
+                x.fillStyle = '#fff8f4';
+                x.font = '700 19px "GT America", sans-serif';
+                x.textAlign = 'center';
+                x.fillText(String(index + 1), cx, y + 7);
+
+                x.textAlign = 'right';
+                x.fillStyle = '#f6efe6';
+                x.font = '700 25px "GT America", sans-serif';
+                x.fillText(fam.name, cx - 26, y + 9);
+
+                var colW = 112;
+                var startX = W - 96 - 58;
+
+                fam.letters.forEach(function (letter, i) {
+                    var colX = startX - i * colW;
+                    var glyph = loaded[letter];
+                    if (glyph) {
+                        var h = 54;
+                        var w = glyph.naturalWidth * (h / glyph.naturalHeight);
+                        x.drawImage(tinted(glyph, '#d9564d'), colX - w / 2, y + 18, w, h);
+                    }
+                    x.textAlign = 'center';
+                    x.fillStyle = '#f6efe6';
+                    x.font = '400 23px "GT America", sans-serif';
+                    x.fillText(letter, colX, y + 104);
+
+                    var spoken = MAP[letter] ? MAP[letter][1] : '';
+                    if (spoken) {
+                        x.fillStyle = 'rgba(246, 239, 230, .55)';
+                        x.font = '400 20px "GT America", sans-serif';
+                        x.fillText(spoken, colX, y + 134);
+                    }
+                });
+            });
+
+            return canvas.toDataURL('image/png');
+        });
+    }
+
+    function openVoiceCard() {
+        if (document.querySelector('.nk-vc')) return;
+
+        var box = document.createElement('div');
+        box.className = 'nk-vc';
+
+        var bar = document.createElement('div');
+        bar.className = 'nk-vc-bar';
+
+        var save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'nk-btn nk-btn-sm nk-btn-primary';
+        save.textContent = 'حفظ الصورة';
+
+        var share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'nk-btn nk-btn-sm';
+        share.textContent = 'شير';
+
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'nk-btn nk-btn-sm';
+        close.textContent = 'إغلاق';
+
+        var picture = document.createElement('img');
+        picture.className = 'nk-vc-img';
+        picture.alt = 'كارت المفتاح بالنطق';
+
+        var hint = document.createElement('p');
+        hint.className = 'nk-vc-hint';
+        hint.textContent = 'لو مفيش حاجة اتحفظت، اضغط مطولاً على الصورة نفسها واختار «حفظ الصورة».';
+
+        bar.appendChild(save);
+        bar.appendChild(share);
+        bar.appendChild(close);
+        box.appendChild(bar);
+        box.appendChild(picture);
+        box.appendChild(hint);
+        document.body.appendChild(box);
+
+        close.addEventListener('click', function () { box.remove(); });
+
+        drawCard().then(function (url) {
+            picture.src = url;
+
+            save.addEventListener('click', function () {
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'nokveth-key-voice.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            });
+
+            share.addEventListener('click', function () {
+                fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+                    var file = new File([blob], 'nokveth-key-voice.png', { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        navigator.share({ files: [file], title: 'Nokveth' }).catch(function () {});
+                    } else {
+                        save.click();
+                    }
+                });
+            });
+        }).catch(function () {
+            hint.textContent = 'مش قادر أرسم الكارت دلوقتي.';
+        });
+    }
+
+    function voiceCardButton() {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'nk-btn nk-btn-sm nk-voicecard';
+        b.textContent = 'كارت بالنطق';
+        b.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            openVoiceCard();
+        });
+        return b;
     }
 
     function decorate() {
@@ -405,6 +659,10 @@
             }
             cell.appendChild(badge);
         });
+
+        /* a second card, with the pronunciation written in */
+        var shotBtns = document.querySelector('.nk-shot .nk-btns');
+        if (shotBtns && !shotBtns.querySelector('.nk-voicecard')) shotBtns.appendChild(voiceCardButton());
 
         /* third switch: written pronunciation under each symbol */
         var sw = document.querySelector('.nk-switch');

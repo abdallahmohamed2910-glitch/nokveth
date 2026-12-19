@@ -117,19 +117,38 @@ img.nk-glyph-tap { cursor: pointer; }
     border-style: dashed;
 }
 
-.nk-kb-bottom { margin-top: 1px; }
+.nk-kb-bottom {
+    position: relative;
+    margin-top: 1px;
+}
 
+/* every key in a row is the same width, delete included */
 .nk-kb-bksp {
-    flex: 0 0 62px;
+    flex: 1 1 0;
     font-size: 17px;
     line-height: 1;
     color: var(--nk-ivory, #f6efe6);
 }
 
 .nk-kb-space {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+    width: 62%;
+    margin: 0 auto;
     font-size: 12px;
     color: var(--nk-muted, rgba(246, 239, 230, .72));
+}
+
+.nk-kb-enter {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex: 0 0 auto;
+    width: 46px;
+    height: auto;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--nk-ivory, #f6efe6);
 }
 
 @media (max-width: 360px) {
@@ -137,5 +156,5 @@ img.nk-glyph-tap { cursor: pointer; }
     .nk-kb-row { gap: 3px; }
     .nk-kb-key { height: 36px; border-radius: 8px; }
     .nk-kb-key img { width: 20px; height: 20px; }
-    .nk-kb-bksp { flex: 0 0 52px; }
+    .nk-kb-enter { width: 40px; }
 }
