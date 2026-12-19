@@ -8,14 +8,14 @@
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     display: grid;
     place-items: center;
     border-radius: 50%;
     background: rgba(224, 52, 47, .92);
     color: #fff8f4;
-    font-size: 7px;
+    font-size: 8px;
     line-height: 1;
     letter-spacing: 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
@@ -33,15 +33,22 @@
     content: attr(data-say);
     display: block;
     margin-top: 2px;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.15;
     letter-spacing: 0;
-    color: var(--nk-faint, rgba(246, 239, 230, .5));
+    color: rgba(246, 239, 230, .62);
     white-space: nowrap;
     text-align: center;
 }
 
 .nk-saymode .nk-cell:not([data-say])::after { content: none; }
+
+/* the نطق switch reads as its own control, not a third ordering choice */
+.nk-switch .nk-saymode-sw.is-on {
+    background: var(--nk-panel-2, #171112);
+    color: var(--nk-red, #e0342f);
+    box-shadow: inset 0 0 0 1px var(--nk-red, #e0342f);
+}
 
 /* the نطق button */
 .nk-sayall { display: inline-flex; align-items: center; gap: 6px; }
