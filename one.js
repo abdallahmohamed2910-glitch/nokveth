@@ -280,14 +280,22 @@
     ];
 
     var TOUR = [
-        { t: 'الموقع ده إيه', p: 'Nokveth شفرة: بتحوّل الكلام العربي لرموز، وبترجّع الرموز عربي. مثال: كلمة «نوكفيث» ليها شكل رموز ثابت، ونفس الشكل بيرجّعلك الكلمة.' },
-        { t: 'عربي ← شفرة', p: 'اكتب «نوكفيث» في الخانة، وتطلع رموزها في سطر تحت على طول. جرّب أي كلمة، وفاصل «/» بين كل كلمة واللي بعدها.' },
-        { t: 'شفرة ← عربي', p: 'الصق رموز أو كود رقمي في نفس الخانة، ودوس «الترجمة» تطلع لك الكلمة. مثال: رموز «نوكفيث» بترجّع «نوكفيث».' },
-        { t: 'فك صورة', p: 'دوس «صورة» واختار صورة فيها شفرة. الصورة تفضل ظاهرة والكلمة تطلع تحتها. مثال: صوّر شفرة من الشاشة وشوف الكلمة.' },
-        { t: 'تعلم', p: 'كل حرف ورمزه، ودوس على أي حرف تسمع صوته. مثال: «ن» نقطة فوق، و«ت» نقطتين فوق. وتحت: الاختيارات، والرموز المتشابهة كل مجموعة لوحدها.' },
-        { t: 'تحدي عشوائي', p: 'شفرة عشوائية بأربع صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة، ونوكفيث قطعة كبيرة بعدّاد بيعد لفوق. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل». وفي نوكفيث تختار تحل بحروف أو برموز.' },
-        { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك ودوس «افتح التحدي» تلعبه. مثال: تحدي بكلمة «نوكفيث» ودقيقتين.' },
-        { t: 'الأزرار', p: '«نسخ» ياخد الكود، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة وتكتب توقيعك وتحفظها، و«الترجمة» توريك معنى الكود. والكيبورد المخفي بيفتح الرموز.' }
+        { tab: 'decode', sel: '.one-in', t: 'اكتب هنا',
+          p: 'اكتب أي كلام عربي في الخانة دي. مثال: اكتب «نوكفيث» وتطلع رموزها على طول في السطر اللي تحت.', sym: 'نوكفيث' },
+        { tab: 'decode', sel: '.one-out', t: 'الرموز بتطلع هنا',
+          p: 'شكل «نوكفيث» بالرموز هو ده، وفاصل «/» بين كل كلمة واللي بعدها. دوس «الترجمة» يرجّعلك الكلمة عربي.', sym: 'نوكفيث' },
+        { tab: 'decode', sel: '.one-image', t: 'فك صورة',
+          p: 'دوس «صورة» واختار صورة فيها شفرة، الصورة تفضل ظاهرة والكلمة تطلع تحتها.' },
+        { tab: 'learn', sel: '.one-grid', t: 'تعلّم الرموز',
+          p: 'كل حرف ورمزه. دوس على أي حرف تسمع صوته. مثال: «ن» رمزها نقطة واحدة، و«ك» ركنة زي الزاوية.' },
+        { tab: 'random', sel: '.one-dirs', t: 'اختار الاتجاه',
+          p: '«التحدي حروف» يعني تشوف رموز وتكتب الكلمة بكيبورد موبايلك. «التحدي رموز» يعني تشوف الكلمة وتطلّع رموزها من الكيبورد اللي تحت.' },
+        { tab: 'random', sel: '.one-levels', t: 'اختار الصعوبة',
+          p: 'سهل كلمة، متوسط كلمتين، صعب جملة، ونوكفيث قطعة كبيرة بعدّاد بيعد لفوق.', sym: 'نوكفيث' },
+        { tab: 'random', sel: '.one-chal', t: 'حل التحدي',
+          p: 'اكتب إجابتك ودوس «تحقق». لو وقفت دوس «شوف الحل». ولو حليت نوكفيث يظهرلك «صورة الإنجاز» بالوقت والكلمة.' },
+        { tab: 'code', sel: '.one-modes', t: 'تحدي بكود',
+          p: '«اعمل تحدي» تطلّع كود أو لينك تبعته لصاحبك، و«افتح تحدي» تلعب كود حد بعتهولك. مثال الرموز: «نوكفيث».', sym: 'نوكفيث' }
     ];
 
     var state = {
@@ -2072,37 +2080,99 @@
     /* ---- الجولة ---- */
 
     function openTour() {
+        var startTab = 'decode';
+        TABS.forEach(function (t) { if (ui.tabs[t.id] && ui.tabs[t.id].classList.contains('is-on')) startTab = t.id; });
         var step = 0;
-        var card = el('div', 'one-tourcard');
-        var counter = el('div', 'one-tourstep');
-        var title = el('div', 'one-tourt');
-        var text = el('p', 'one-tourp');
-        var row = el('div', 'one-tourrow');
+        var block = el('div', 'one-tourblock');
+        var spot = el('div', 'one-spot');
+        var tip = el('div', 'one-tip');
+        var counter = el('div', 'one-tipcounter');
+        var title = el('div', 'one-tipt');
+        var text = el('p', 'one-tipp');
+        var sample = el('div', 'one-tipsym');
+        var row = el('div', 'one-tiprow');
+        var back = el('button', 'one-btn', 'رجوع');
+        back.type = 'button';
         var next = el('button', 'one-btn one-btn-primary', 'التالي');
         next.type = 'button';
-        var done = el('button', 'one-btn', 'تمام');
-        done.type = 'button';
+        var skip = el('button', 'one-btn one-tiplink', 'تخطي');
+        skip.type = 'button';
+        tip.appendChild(counter);
+        tip.appendChild(title);
+        tip.appendChild(text);
+        tip.appendChild(sample);
+        tip.appendChild(row);
+        row.appendChild(back);
         row.appendChild(next);
-        row.appendChild(done);
-        card.appendChild(counter);
-        card.appendChild(title);
-        card.appendChild(text);
-        card.appendChild(row);
+        row.appendChild(skip);
+        block.appendChild(spot);
+        block.appendChild(tip);
+        document.body.appendChild(block);
 
-        var v = veil(card);
-        var paint = function () {
-            counter.textContent = (step + 1) + ' / ' + TOUR.length;
-            title.textContent = TOUR[step].t;
-            text.textContent = TOUR[step].p;
-            next.textContent = step === TOUR.length - 1 ? 'خلصت' : 'التالي';
+        var close = function () {
+            if (block.parentNode) block.parentNode.removeChild(block);
+            showTab(startTab);
         };
-        next.addEventListener('click', function () {
-            if (step === TOUR.length - 1) { closeVeil(v); return; }
-            step += 1;
-            paint();
+
+        var target = function (s) {
+            return ui.panels[s.tab] ? ui.panels[s.tab].querySelector(s.sel) : null;
+        };
+
+        var place = function () {
+            var s = TOUR[step];
+            showTab(s.tab);
+            var node = target(s);
+            counter.textContent = (step + 1) + ' / ' + TOUR.length;
+            title.textContent = s.t;
+            text.textContent = s.p;
+            sample.textContent = '';
+            sample.hidden = !s.sym;
+            if (s.sym) glyphGroups(sample, s.sym);
+            back.hidden = step === 0;
+            next.textContent = step === TOUR.length - 1 ? 'خلصت' : 'التالي';
+            var paint = function () {
+                if (!node) {
+                    spot.hidden = true;
+                    tip.style.top = '20%';
+                    tip.style.left = '50%';
+                    tip.style.transform = 'translateX(-50%)';
+                    return;
+                }
+                var r = node.getBoundingClientRect();
+                spot.hidden = false;
+                spot.style.top = (r.top - 8) + 'px';
+                spot.style.left = (r.left - 8) + 'px';
+                spot.style.width = (r.width + 16) + 'px';
+                spot.style.height = (r.height + 16) + 'px';
+                var vh = window.innerHeight, vw = window.innerWidth;
+                var tw = Math.min(360, vw - 24);
+                tip.style.width = tw + 'px';
+                tip.style.transform = 'none';
+                var th = tip.offsetHeight || 190;
+                var below = r.bottom + 18;
+                var top = (below + th < vh - 10) ? below : Math.max(12, r.top - th - 18);
+                if (top + th > vh - 10) top = Math.max(12, vh - th - 12);
+                tip.style.top = top + 'px';
+                var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+                tip.style.left = left + 'px';
+            };
+            if (node && node.scrollIntoView) {
+                try { node.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { node.scrollIntoView(); }
+            }
+            setTimeout(paint, 30);
+        };
+
+        back.addEventListener('click', function () {
+            if (step > 0) { step -= 1; place(); }
         });
-        done.addEventListener('click', function () { closeVeil(v); });
-        paint();
+        next.addEventListener('click', function () {
+            if (step === TOUR.length - 1) { close(); return; }
+            step += 1;
+            place();
+        });
+        skip.addEventListener('click', close);
+        window.addEventListener('resize', place);
+        place();
     }
 
     /* ---- start ---- */

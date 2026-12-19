@@ -763,3 +763,35 @@ html.one-on body {
 
 
 .one-key-sep img { height: 22px !important; width: auto !important; }
+
+/* the walkthrough: a spotlight on the real control plus a tip card */
+.one-tourblock { position: fixed; inset: 0; z-index: 9999; }
+
+.one-spot {
+    position: absolute;
+    border-radius: 14px;
+    border: 1px solid rgba(232, 60, 51, .85);
+    box-shadow: 0 0 0 9999px rgba(4, 3, 3, .84);
+    pointer-events: none;
+    transition: top .18s ease, left .18s ease, width .18s ease, height .18s ease;
+}
+
+.one-tip {
+    position: absolute;
+    background: linear-gradient(#171213, #0d0a0b);
+    border: 1px solid var(--hair);
+    border-radius: 16px;
+    padding: 13px 14px 12px;
+    box-shadow: 0 20px 50px -20px #000;
+}
+
+.one-tipcounter { direction: ltr; text-align: right; font-size: 11px; color: rgba(246, 239, 230, .45); letter-spacing: 1px; }
+.one-tipt { font-size: 15px; margin: 5px 0 6px; color: #fbf5ee; }
+.one-tipp { font-size: 13px; line-height: 1.85; color: rgba(246, 239, 230, .78); margin: 0; }
+.one-tipsym { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; margin-top: 10px; }
+.one-tipsym img { height: 26px !important; width: auto !important; filter: invert(1) !important; display: block; }
+.one-tipsym .one-chalw { display: flex; align-items: center; gap: 3px; }
+.one-tipsym .one-wsep { margin: 0 6px; }
+.one-tiprow { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.one-tiplink { background: none; border: 0; padding: 0; color: rgba(246, 239, 230, .5); font-size: 12px; margin-inline-start: auto; }
+.one-tiprow .one-btn { padding: 8px 14px; font-size: 13px; }
