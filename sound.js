@@ -201,14 +201,14 @@
                 if (index) items.push({ gap: WORD_GAP });
                 Array.prototype.forEach.call(word.querySelectorAll('img.nk-glyph'), function (img) {
                     var entry = MAP[img.getAttribute('alt') || ''];
-                    if (entry) items.push({ id: entry[0] });
+                    if (entry) items.push({ id: entry[0], el: img });
                 });
             });
             return items;
         }
         Array.prototype.forEach.call(root.querySelectorAll('img.nk-glyph'), function (img) {
             var entry = MAP[img.getAttribute('alt') || ''];
-            if (entry) items.push({ id: entry[0] });
+            if (entry) items.push({ id: entry[0], el: img });
             else items.push({ gap: WORD_GAP });
         });
         return items;
