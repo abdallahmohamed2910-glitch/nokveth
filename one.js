@@ -263,14 +263,42 @@
         ['ك', 'ل', 'م', 'ه']
     ];
 
-    /* how each letter's name is said — written next to it on the key image */
-    var PRON = {
-        'ا': 'ألف', 'ب': 'باء', 'ت': 'تاء', 'ث': 'ثاء', 'ج': 'جيم', 'ح': 'حاء',
-        'خ': 'خاء', 'د': 'دال', 'ذ': 'ذال', 'ر': 'راء', 'ز': 'زاي', 'س': 'سين',
-        'ش': 'شين', 'ص': 'صاد', 'ض': 'ضاد', 'ط': 'طاء', 'ظ': 'ظاء', 'ع': 'عين',
-        'غ': 'غين', 'ف': 'فاء', 'ق': 'قاف', 'ك': 'كاف', 'ل': 'لام', 'م': 'ميم',
-        'ن': 'نون', 'ه': 'هاء', 'و': 'واو', 'ي': 'ياء'
+    /* the families, in the keypad's own order, with the build's names for the shapes */
+    var FAM_NAME = {
+        1: 'العصاية', 2: 'القوس', 3: 'الخطاف', 4: 'السنان', 5: 'الحلقة',
+        6: 'الشاكوش', 7: 'القبة', 8: 'المصاصة', 9: 'الزاوية'
     };
+
+    function keyRows() {
+        var rows = FAMILIES.map(function (f) {
+            return { name: FAM_NAME[f.n] || '', letters: f.letters.slice() };
+        });
+        rows.push({ name: 'الهمزة', letters: ['ء'] });
+        return rows;
+    }
+
+    /* how the symbol itself is said: the shape's name, then where its dots sit */
+    function dotsText(letter) {
+        var d = DOTS[letter] || [0, 0];
+        if (!d[0] && !d[1]) return 'بدون نقط';
+        var n = d[0] || d[1];
+        var count = n === 1 ? 'نقطة' : (n === 2 ? 'نقطتين' : 'تلات نقط');
+        return count + (d[0] ? ' فوق' : ' تحت');
+    }
+
+    function rr(g, x, y, w, h, r) {
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.lineTo(x + w - r, y);
+        g.quadraticCurveTo(x + w, y, x + w, y + r);
+        g.lineTo(x + w, y + h - r);
+        g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        g.lineTo(x + r, y + h);
+        g.quadraticCurveTo(x, y + h, x, y + h - r);
+        g.lineTo(x, y + r);
+        g.quadraticCurveTo(x, y, x + r, y);
+        g.closePath();
+    }
 
     var CHALLENGE_WORDS = [
         'سلام', 'قهوة', 'شاي', 'سكر', 'لبن', 'عيش', 'جبنة', 'طماطم', 'بطاطس', 'فراخ',
@@ -1881,8 +1909,10 @@
     function keyCanvas(withPron) {
         var W = 1240;
         var H = 1754;
-        var order = LETTERS.slice();
-        return Promise.all(order.map(loadGlyph)).then(function () {
+        var rows = keyRows();
+        var all = [];
+        rows.forEach(function (r) { r.letters.forEach(function (l) { all.push(l); }); });
+        return Promise.all(all.map(loadGlyph)).then(function () {
             var cv = document.createElement('canvas');
             cv.width = W;
             cv.height = H;
@@ -1907,69 +1937,76 @@
             g.fillStyle = '#f6efe6';
             g.font = '600 60px Aime, Georgia, serif';
             try { g.letterSpacing = '16px'; } catch (e) { /* older engines */ }
-            g.fillText('NOKVETH', W / 2, 158);
+            g.fillText('NOKVETH', W / 2, 152);
             try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
             g.fillStyle = '#e8402f';
-            g.fillRect(W / 2 - 70, 208, 140, 4);
-            g.fillStyle = 'rgba(246, 239, 230, .6)';
-            g.direction = 'rtl';
-            g.font = naskh(34);
-            g.fillText(withPron ? 'مفتاح الشفرة · بالنطق' : 'مفتاح الشفرة', W / 2, 262);
-            g.direction = 'ltr';
+            g.fillRect(W / 2 - 70, 200, 140, 4);
 
-            var cols = 4;
-            var rows = Math.ceil(order.length / cols);
+            var cols = 6;
             var left = 96;
             var right = W - 96;
-            var top = 312;
-            var bottom = H - 124;
-            var colW = (right - left) / cols;
-            var rowH = (bottom - top) / rows;
-            var cw = colW - 24;
+            var labelW = withPron ? 158 : 0;
+            var gridRight = right;
+            var gridLeft = left + labelW;
+            var top = 274;
+            var bottom = H - 106;
+            var rowH = (bottom - top) / rows.length;
+            var cw = (gridRight - gridLeft) / cols - 10;
             var ch = rowH - 12;
 
-            order.forEach(function (letter, i) {
-                var col = i % cols;
-                var row = Math.floor(i / cols);
-                var cx = right - colW * (col + 0.5);
-                var cy = top + rowH * (row + 0.5);
+            rows.forEach(function (row, ri) {
+                var cy = top + rowH * (ri + 0.5);
 
-                g.fillStyle = 'rgba(255, 255, 255, 0.028)';
-                g.strokeStyle = 'rgba(255, 255, 255, 0.075)';
-                g.lineWidth = 1.5;
-                roundRect(g, cx - cw / 2, cy - ch / 2, cw, ch, 20);
-                g.fill();
-                g.stroke();
+                if (withPron && row.name) {
+                    g.direction = 'rtl';
+                    g.textAlign = 'right';
+                    g.fillStyle = 'rgba(232, 64, 47, .82)';
+                    g.font = naskh(26);
+                    g.fillText(row.name, gridLeft - 26, cy);
+                    g.textAlign = 'center';
+                    g.direction = 'ltr';
+                }
 
-                var img = GLYPH_IMG[letter];
-                var gh = withPron ? 90 : 114;
-                var ls = withPron ? 32 : 38;
-                var ps = 24;
-                var block = gh + 12 + ls + (withPron ? 7 + ps : 0);
-                var y = cy - block / 2;
-                if (img) {
-                    var gw = gh * (img.width / img.height);
-                    g.drawImage(img, cx - gw / 2, y, gw, gh);
-                }
-                y += gh + 12;
-                g.direction = 'rtl';
-                g.fillStyle = 'rgba(246, 239, 230, .95)';
-                g.font = naskh(ls);
-                g.fillText(letter, cx, y + ls / 2);
-                if (withPron) {
-                    y += ls + 7;
-                    g.fillStyle = 'rgba(246, 239, 230, .6)';
-                    g.font = naskh(ps);
-                    g.fillText(PRON[letter] || '', cx, y + ps / 2);
-                }
-                g.direction = 'ltr';
+                row.letters.forEach(function (letter, ci) {
+                    var cx = gridRight - (cw + 10) * (ci + 0.5);
+
+                    g.fillStyle = 'rgba(255, 255, 255, 0.028)';
+                    g.strokeStyle = 'rgba(255, 255, 255, 0.075)';
+                    g.lineWidth = 1.5;
+                    rr(g, cx - cw / 2, cy - ch / 2, cw, ch, 16);
+                    g.fill();
+                    g.stroke();
+
+                    var img = GLYPH_IMG[letter];
+                    var gh = withPron ? 48 : 62;
+                    var ls = withPron ? 23 : 26;
+                    var ps = 18;
+                    var block = gh + 7 + ls + (withPron ? 5 + ps : 0);
+                    var y = cy - block / 2;
+                    if (img) {
+                        var gw = gh * (img.width / img.height);
+                        g.drawImage(img, cx - gw / 2, y, gw, gh);
+                    }
+                    y += gh + 7;
+                    g.direction = 'rtl';
+                    g.fillStyle = 'rgba(246, 239, 230, .95)';
+                    g.font = naskh(ls);
+                    g.fillText(letter, cx, y + ls / 2);
+                    if (withPron) {
+                        y += ls + 5;
+                        g.fillStyle = 'rgba(246, 239, 230, .55)';
+                        g.font = naskh(ps);
+                        g.fillText(dotsText(letter), cx, y + ps / 2);
+                    }
+                    g.direction = 'ltr';
+                });
             });
 
             g.textAlign = 'center';
             g.fillStyle = 'rgba(246, 239, 230, .26)';
             g.font = '500 20px Aime, Georgia, serif';
             try { g.letterSpacing = '7px'; } catch (e) { /* older engines */ }
-            g.fillText('NOKVETH CIPHER', W / 2, H - 92);
+            g.fillText('NOKVETH CIPHER', W / 2, H - 60);
             return cv;
         });
     }
@@ -2000,7 +2037,7 @@
             return b;
         };
         opt('الرموز والترجمة', 'حرف ورمزه', false);
-        opt('الرموز والترجمة والنطق', 'حرف ورمزه واسمه', true);
+        opt('الرموز والترجمة والنطق', 'حرف ورمزه ونطقه', true);
 
         var close = el('button', 'one-tool one-keyclose', 'اقفل');
         close.type = 'button';
