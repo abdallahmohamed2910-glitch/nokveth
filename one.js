@@ -252,6 +252,17 @@
         'المطعم زحمة جدا', 'عايز احجز اوضة', 'التليفون مش شغال', 'النت واقع تاني'
     ];
 
+    var CHALLENGE_TEXTS = [
+        'صباح الخير يا صاحبي. عامل ايه النهاردة؟ انا رايح الشغل بدري، والطريق كان هادي. بعد الضهر هعدي عليك ناخد قهوة سوا.',
+        'امبارح كنا في السوق. اشترينا فاكهة وخضار وعيش. البائع كان راجل طيب وضحك معانا. رجعنا البيت متأخر والدنيا كانت برد.',
+        'الامتحان قرب خلاص. قاعد اراجع كل يوم ساعتين. بعد ما اخلص هسافر ارتاح عند جدتي في القرية. هناك الدنيا هادية والهوا نضيف.',
+        'الحوار بيني وبين اخويا: قلت له هات المفتاح. قال لي انا مش لاقيه. قلت له دوّر في الشنطة. لقاه تحت الكتاب. ضحكنا وخرجنا.',
+        'النهاردة الجو حر جدا. قعدت في البيت اشرب شاي بارد. العصر نزلت المشوار اللي ورايا. رجعت لقيت العشا جاهز.',
+        'عندنا عزومة بكرة. ماما بتعمل كشري وطعمية وسلطة. انا هجيب الحلويات من الدكان. صاحبي وعد يجي بدري يساعد.',
+        'القطر اتأخر ساعة. قعدت على الرصيف اقرا كتاب. جنبي راجل كبير حكى لي حكاية عن بحر اسكندرية. لما القطر جي كنا صحاب.',
+        'بحب الصبح. الشمس بتطلع ورا الجبل، والعصفور بيغني. بشرب قهوة سادة وانا ببص على الطريق. بعد كده ببدا شغلي ونفسي مرتاح.'
+    ];
+
     var TABS = [
         { id: 'decode', label: 'فك الشفرة' },
         { id: 'learn', label: 'تعلم' },
@@ -265,7 +276,7 @@
         { t: 'شفرة ← عربي', p: 'الصق كود زي «2, 1... 9 8 2,, 2..» في الخانة، ودوس «الترجمة» تطلع لك «نوكفيث».' },
         { t: 'فك صورة', p: 'دوس «صورة» واختار صورة فيها شفرة. الصورة تفضل ظاهرة والكلمة تطلع تحتها.' },
         { t: 'تعلم', p: 'كل حرف ورمزه. دوس على أي حرف تسمع صوته. وتحت: الاختيارات، الرموز المتشابهة كل مجموعة لوحدها.' },
-        { t: 'تحدي عشوائي', p: 'الموقع يعرض شفرة عشوائية بثلاث صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل».' },
+        { t: 'تحدي عشوائي', p: 'الموقع يعرض شفرة عشوائية بأربع صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة، ونوكفيث قطعة كبيرة بعدّاد بيعد لفوق. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل».' },
         { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك، ودوس «الترجمة» تشوف الكلمة.' },
         { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة، وتكتب توقيعك وتحفظها، و«الترجمة» توريك معنى الكود. والكيبورد المخفي بيفتح الرموز.' }
     ];
@@ -764,7 +775,8 @@
     var LEVELS = [
         { id: 'easy', label: 'سهل', pool: CHALLENGE_WORDS },
         { id: 'mid', label: 'متوسط', pool: CHALLENGE_PAIRS },
-        { id: 'hard', label: 'صعب', pool: CHALLENGE_LINES }
+        { id: 'hard', label: 'صعب', pool: CHALLENGE_LINES },
+        { id: 'nokveth', label: 'نوكفيث', pool: CHALLENGE_TEXTS }
     ];
 
     function buildRandom() {
@@ -792,6 +804,10 @@
 
         ui.chalGlyphs = el('div', 'one-chalglyphs');
         chal.appendChild(ui.chalGlyphs);
+
+        ui.chalTimer = el('div', 'one-timer');
+        ui.chalTimer.hidden = true;
+        chal.appendChild(ui.chalTimer);
 
         ui.chalIn = document.createElement('input');
         ui.chalIn.className = 'one-chalin';
@@ -829,13 +845,43 @@
         ui.sol.hidden = true;
         chal.appendChild(ui.sol);
 
+        ui.chalAch = el('button', 'one-btn one-makego', 'صورة الإنجاز');
+        ui.chalAch.type = 'button';
+        ui.chalAch.hidden = true;
+        ui.chalAch.addEventListener('click', function () {
+            if (!state.chalSeconds) return;
+            openAchievement({
+                data: { arabic: state.chalWord, symbols: encodeSymbols(state.chalWord), dir: 'A' },
+                seconds: state.chalSeconds,
+                given: ui.chalIn.value
+            });
+        });
+        chal.appendChild(ui.chalAch);
+
         box.appendChild(chal);
         panel.appendChild(box);
         return panel;
     }
 
     function newChallenge() {
+        if (state.chalTicker) { clearInterval(state.chalTicker); state.chalTicker = null; }
+        state.chalSeconds = 0;
+        state.chalStart = Date.now();
         var lv = LEVELS.filter(function (l) { return l.id === state.level; })[0] || LEVELS[0];
+        if (ui.chalTimer) {
+            var timed = lv.id === 'nokveth';
+            ui.chalTimer.hidden = !timed;
+            ui.chalTimer.classList.remove('is-over');
+            ui.chalTimer.textContent = '00:00';
+            if (timed) {
+                state.chalTicker = setInterval(function () {
+                    var sec = Math.floor((Date.now() - state.chalStart) / 1000);
+                    state.chalSeconds = sec;
+                    if (ui.chalTimer) ui.chalTimer.textContent = clock(sec);
+                }, 500);
+            }
+        }
+        if (ui.chalAch) ui.chalAch.hidden = true;
         var pool = lv.pool.filter(function (w) { return w !== state.chalWord; });
         state.chalWord = pool[Math.floor(Math.random() * pool.length)];
         ui.chalGlyphs.textContent = '';
@@ -858,8 +904,14 @@
         var answer = normalize(ui.chalIn.value || '').replace(/\s+/g, '');
         if (!answer) return;
         var right = normalize(state.chalWord).replace(/\s+/g, '');
-        ui.mark.className = 'one-mark ' + (answer === right ? 'ok' : 'no');
-        ui.mark.textContent = answer === right ? '✓' : '✗';
+        var ok = answer === right;
+        ui.mark.className = 'one-mark ' + (ok ? 'ok' : 'no');
+        ui.mark.textContent = ok ? '✓' : '✗';
+        if (ok) {
+            if (state.chalTicker) { clearInterval(state.chalTicker); state.chalTicker = null; }
+            state.chalSeconds = Math.max(1, Math.floor((Date.now() - state.chalStart) / 1000));
+            if (ui.chalAch && state.level === 'nokveth') ui.chalAch.hidden = false;
+        }
     }
 
     /* ---- تحدي بكود ---- */
@@ -1687,41 +1739,73 @@
             g.fillText(clock, W / 2, 392);
             try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
 
-            var size = 108;
             var maxW = W - 260;
-            var lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
-            while (size > 24 && lines.length * size * 1.34 > 380) {
-                size -= 4;
-                lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
-            }
-            var blockH = lines.length * size * 1.34;
-            var y = 500 + Math.max(0, (380 - blockH) / 2) + size * 0.67;
-            lines.forEach(function (line) {
-                var x = W / 2 + line.w / 2;
-                line.items.forEach(function (item) {
-                    x -= item.w;
-                    if (!item.gap) {
-                        var img = GLYPH_IMG[item.ch];
-                        if (img) {
-                            var h = size;
-                            var w = h * (img.width / img.height);
-                            g.drawImage(img, x, y - h / 2, w, h);
-                        }
-                    }
+            if (word.length > 40) {
+                g.direction = 'rtl';
+                g.textAlign = 'center';
+                g.fillStyle = '#f6efe6';
+                var fs = 40;
+                g.font = naskh(fs);
+                var parts = word.split(/\s+/);
+                var row = '';
+                var rows = [];
+                parts.forEach(function (piece) {
+                    var t = row ? row + ' ' + piece : piece;
+                    if (g.measureText(t).width > maxW && row) { rows.push(row); row = piece; } else { row = t; }
                 });
-                y += size * 1.34;
-            });
+                if (row) rows.push(row);
+                while (fs > 20 && rows.length * fs * 1.5 > 400) {
+                    fs -= 2;
+                    g.font = naskh(fs);
+                    rows = [];
+                    row = '';
+                    parts.forEach(function (piece) {
+                        var t = row ? row + ' ' + piece : piece;
+                        if (g.measureText(t).width > maxW && row) { rows.push(row); row = piece; } else { row = t; }
+                    });
+                    if (row) rows.push(row);
+                }
+                var startY = 470 + Math.max(0, (520 - rows.length * fs * 1.5) / 2);
+                rows.forEach(function (r, i) { g.fillText(r, W / 2, startY + i * fs * 1.5 + fs / 2); });
+                g.textAlign = 'center';
+            } else {
+                var size = 108;
+                var lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+                while (size > 24 && lines.length * size * 1.34 > 380) {
+                    size -= 4;
+                    lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+                }
+                var blockH = lines.length * size * 1.34;
+                var y = 500 + Math.max(0, (380 - blockH) / 2) + size * 0.67;
+                lines.forEach(function (line) {
+                    var x = W / 2 + line.w / 2;
+                    line.items.forEach(function (item) {
+                        x -= item.w;
+                        if (!item.gap) {
+                            var img = GLYPH_IMG[item.ch];
+                            if (img) {
+                                var h = size;
+                                var w = h * (img.width / img.height);
+                                g.drawImage(img, x, y - h / 2, w, h);
+                            }
+                        }
+                    });
+                    y += size * 1.34;
+                });
+            }
 
             g.direction = 'rtl';
             g.textAlign = 'center';
             g.fillStyle = '#f6efe6';
-            var ws = 44;
-            g.font = naskh(ws);
-            while (ws > 20 && g.measureText(word).width > W - 320) {
-                ws -= 2;
+            if (word.length <= 40) {
+                var ws = 44;
                 g.font = naskh(ws);
+                while (ws > 20 && g.measureText(word).width > W - 320) {
+                    ws -= 2;
+                    g.font = naskh(ws);
+                }
+                g.fillText(word, W / 2, 960);
             }
-            g.fillText(word, W / 2, 960);
 
             var sameAsWord = normalize(answer || '').replace(/\s+/g, '') === normalize(word || '').replace(/\s+/g, '');
             if (answer && !sameAsWord) {

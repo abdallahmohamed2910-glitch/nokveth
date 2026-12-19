@@ -495,7 +495,7 @@ html.one-on body {
     font-weight: 600;
 }
 
-.one-chalglyphs { gap: 14px; }
+.one-chalglyphs { gap: 22px; }
 
 .one-chalw { display: flex; gap: 8px; align-items: center; direction: rtl; }
 
