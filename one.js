@@ -1122,6 +1122,8 @@
         play.hidden = true;
         openPane.appendChild(play);
 
+        var hint = el('div', 'one-hintline');
+        play.appendChild(hint);
         var challenge = el('div', 'one-chaltext');
         play.appendChild(challenge);
         var timerEl = el('div', 'one-timer', '00:00');
@@ -1144,6 +1146,9 @@
         achBtn.type = 'button';
         achBtn.hidden = true;
         play.appendChild(achBtn);
+        var againBtn = el('button', 'one-btn one-makego', 'كود تاني');
+        againBtn.type = 'button';
+        play.appendChild(againBtn);
 
         var playState = null;
         var ticker = null;
@@ -1182,6 +1187,8 @@
         var startPlay = function (data) {
             stopTimer();
             play.hidden = false;
+            inrow.hidden = true;
+            openBtn.hidden = true;
             playState = { data: data, total: data.minutes * 60, done: false, deadline: Date.now() + data.minutes * 60000 };
             challenge.textContent = '';
             verdict.className = 'one-verdict';
@@ -1190,6 +1197,7 @@
             answer.disabled = false;
             answer.value = '';
             kbHost.textContent = '';
+            hint.textContent = data.dir === 'B' ? 'طلّع رموز الكلمة دي' : 'فك الرموز دي واكتب الكلمة';
             if (data.dir === 'B') {
                 challenge.textContent = data.arabic;
                 kbHost.appendChild(keypad(answer, function () { answer.focus(); }));
@@ -1214,6 +1222,7 @@
             var data = parseChallenge(ui.codeIn.value);
             if (!data) {
                 play.hidden = false;
+                hint.textContent = '';
                 challenge.textContent = 'التحدي ده مش مقروء. اتأكد إنك لزقت السطر كله زي ما هو.';
                 timerEl.textContent = '';
                 verdict.className = 'one-verdict';
@@ -1240,6 +1249,16 @@
 
         answer.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter') { ev.preventDefault(); checkBtn.click(); }
+        });
+
+        againBtn.addEventListener('click', function () {
+            stopTimer();
+            playState = null;
+            play.hidden = true;
+            inrow.hidden = false;
+            openBtn.hidden = false;
+            ui.codeIn.value = '';
+            ui.codeIn.focus();
         });
 
         achBtn.addEventListener('click', function () {
