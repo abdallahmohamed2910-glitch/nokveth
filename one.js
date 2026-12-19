@@ -879,11 +879,7 @@
         newBtn.addEventListener('click', function () { newChallenge(); });
         var solveBtn = el('button', 'one-btn', 'شوف الحل');
         solveBtn.type = 'button';
-        solveBtn.addEventListener('click', function () {
-            if (!state.chalWord) return;
-            ui.sol.textContent = state.chalWord;
-            ui.sol.hidden = false;
-        });
+        solveBtn.addEventListener('click', revealChallenge);
         var checkBtn = el('button', 'one-btn one-btn-primary', 'تحقق');
         checkBtn.type = 'button';
         checkBtn.addEventListener('click', checkChallenge);
@@ -1004,6 +1000,19 @@
         fitSoon();
     }
 
+    function revealChallenge() {
+        if (!state.chalWord) return;
+        ui.sol.textContent = '';
+        if (state.chalDirNow === 'B') {
+            ui.sol.classList.add('is-glyphs');
+            glyphGroups(ui.sol, state.chalWord);
+        } else {
+            ui.sol.classList.remove('is-glyphs');
+            ui.sol.textContent = state.chalWord;
+        }
+        ui.sol.hidden = false;
+    }
+
     function checkChallenge() {
         var symbols = state.chalDirNow === 'B';
         var answer = symbols
@@ -1020,6 +1029,8 @@
             if (state.chalTicker) { clearInterval(state.chalTicker); state.chalTicker = null; }
             state.chalSeconds = Math.max(1, Math.floor((Date.now() - state.chalStart) / 1000));
             if (ui.chalAch && state.level === 'nokveth') ui.chalAch.hidden = false;
+        } else {
+            revealChallenge();
         }
     }
 
@@ -1127,43 +1138,55 @@
             .replace(/\s+/g, '');
     }
 
-    function shuffledLetters() {
-        var letters = [];
+    function familyGroups() {
+        var groups = [];
+        var seen = {};
         ROWS.forEach(function (row) {
-            row.forEach(function (l) { if (letters.indexOf(l) < 0) letters.push(l); });
+            row.forEach(function (l) {
+                if (seen[l]) return;
+                seen[l] = 1;
+                var fam = FAMILY_OF[l] || ('solo-' + l);
+                var hit = null;
+                groups.forEach(function (g) { if (g.fam === fam) hit = g; });
+                if (!hit) { hit = { fam: fam, letters: [] }; groups.push(hit); }
+                hit.letters.push(l);
+            });
         });
-        for (var i = letters.length - 1; i > 0; i -= 1) {
+        for (var i = groups.length - 1; i > 0; i -= 1) {
             var j = Math.floor(Math.random() * (i + 1));
-            var swap = letters[i];
-            letters[i] = letters[j];
-            letters[j] = swap;
+            var swap = groups[i];
+            groups[i] = groups[j];
+            groups[j] = swap;
         }
-        return letters;
+        return groups;
     }
 
     function playKeypad(mode, onKey, onBack) {
-        var letters = shuffledLetters();
         var kb = el('div', 'one-kb one-playkb');
         kb.dir = 'ltr';
-        var per = 9;
-        for (var s = 0; s < letters.length; s += per) {
-            var line = el('div', 'one-kbrow');
-            letters.slice(s, s + per).forEach(function (letter) {
+        var wrap = el('div', 'one-kbflex');
+        familyGroups().forEach(function (group) {
+            var cell = el('span', 'one-kbgroup');
+            group.letters.forEach(function (letter) {
                 var b = el('button', 'one-key');
                 b.type = 'button';
                 b.setAttribute('data-letter', letter);
+                b.setAttribute('data-family', group.fam);
                 b.setAttribute('aria-label', 'رمز ' + letter);
                 var img = mode === 'sym' ? glyphImg(letter, false) : null;
                 if (img) b.appendChild(img); else b.textContent = letter;
                 b.addEventListener('click', function () { onKey(letter); });
-                line.appendChild(b);
+                cell.appendChild(b);
             });
-            kb.appendChild(line);
-        }
+            wrap.appendChild(cell);
+        });
+        kb.appendChild(wrap);
+
+        var actions = el('div', 'one-kbrow one-kbactions');
         var del = el('button', 'one-key one-key-del', '⌫');
         del.type = 'button';
         del.addEventListener('click', onBack);
-        kb.lastChild.appendChild(del);
+        actions.appendChild(del);
         if (mode === 'sym') {
             var sep = el('button', 'one-key one-key-sep');
             sep.type = 'button';
@@ -1171,8 +1194,9 @@
             var sepImg = glyphImg('/', false);
             if (sepImg) sep.appendChild(sepImg); else sep.textContent = '/';
             sep.addEventListener('click', function () { onKey(' '); });
-            kb.lastChild.appendChild(sep);
+            actions.appendChild(sep);
         }
+        kb.appendChild(actions);
         return kb;
     }
 
@@ -1381,8 +1405,14 @@
             } else {
                 verdict.className = 'one-verdict no';
                 verdict.textContent = (why === 'time' ? 'خلص الوقت — ' : '✗ مش صح — ')
-                    + (playState.data.dir === 'B' ? 'الشفرة كانت ' : 'الكلمة كانت ')
-                    + '«' + playState.data.arabic + '»';
+                    + (playState.data.dir === 'B' ? 'الشفرة كانت:' : 'الكلمة كانت:');
+                if (playState.data.dir === 'B') {
+                    var shown = el('div', 'one-verdictglyphs');
+                    glyphGroups(shown, playState.data.arabic);
+                    verdict.appendChild(shown);
+                } else {
+                    verdict.appendChild(document.createTextNode(' «' + playState.data.arabic + '»'));
+                }
             }
         };
 

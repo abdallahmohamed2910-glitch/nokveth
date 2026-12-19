@@ -795,3 +795,27 @@ html.one-on body {
 .one-tiprow { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .one-tiplink { background: none; border: 0; padding: 0; color: rgba(246, 239, 230, .5); font-size: 12px; margin-inline-start: auto; }
 .one-tiprow .one-btn { padding: 8px 14px; font-size: 13px; }
+
+/* the symbols keypad: families stay together, families get shuffled */
+.one-kbflex {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 11px;
+    margin-bottom: 8px;
+}
+
+.one-kbgroup { display: inline-flex; gap: 5px; flex: none; }
+
+.one-kbactions { justify-content: center; gap: 8px; }
+
+.one-sol.is-glyphs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; }
+.one-sol .one-chalw { display: flex; align-items: center; gap: 4px; }
+.one-sol img { height: 26px !important; width: auto !important; filter: invert(1) !important; display: block; }
+.one-sol .one-wsep { margin: 0 8px; }
+
+.one-verdictglyphs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; margin-top: 8px; }
+.one-verdictglyphs .one-chalw { display: flex; align-items: center; gap: 4px; }
+.one-verdictglyphs img { height: 26px !important; width: auto !important; filter: invert(1) !important; display: block; }
+.one-verdictglyphs .one-wsep { margin: 0 8px; }
