@@ -472,3 +472,79 @@ html.one-on body {
 .one-tourrow { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 8px; }
 
 .one-note { margin: 10px 2px 0; font-size: 12px; color: rgba(246, 239, 230, .55); text-align: center; }
+
+/* challenge levels + solutions */
+
+.one-levels { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+
+.one-level {
+    border: 1px solid var(--hair);
+    background: rgba(255, 255, 255, .03);
+    color: rgba(246, 239, 230, .72);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 11.5px;
+    padding: 6px 15px;
+    cursor: pointer;
+}
+
+.one-level.is-on {
+    background: linear-gradient(#e83c33, #bf2a24);
+    border-color: rgba(232, 60, 51, .8);
+    color: #fff8f4;
+    font-weight: 600;
+}
+
+.one-chalglyphs { gap: 14px; }
+
+.one-chalw { display: flex; gap: 8px; align-items: center; }
+
+.one-sol { text-align: center; font-size: 19px; line-height: 1.6; color: #fdf8f2; letter-spacing: .5px; }
+
+/* the code tab: make or open */
+
+.one-modes { display: flex; gap: 6px; margin-bottom: 10px; }
+
+.one-mode {
+    flex: 1 1 0;
+    border: 1px solid var(--hair);
+    background: rgba(255, 255, 255, .03);
+    color: rgba(246, 239, 230, .72);
+    border-radius: 11px;
+    font: inherit;
+    font-size: 12.5px;
+    padding: 9px 6px;
+    cursor: pointer;
+}
+
+.one-mode.is-on {
+    background: linear-gradient(#e83c33, #bf2a24);
+    border-color: rgba(232, 60, 51, .8);
+    color: #fff8f4;
+    font-weight: 600;
+}
+
+.one-makego { margin-top: 9px; width: 100%; }
+
+.one-codebox {
+    direction: ltr;
+    text-align: left;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: #fdf8f2;
+    background: #0b0a0a;
+    border: 1px solid rgba(232, 60, 51, .25);
+    border-radius: 11px;
+    padding: 10px 12px;
+    word-break: break-all;
+}
+
+.one-linkline {
+    direction: ltr;
+    text-align: left;
+    font-size: 10px;
+    color: rgba(246, 239, 230, .42);
+    margin-top: 7px;
+    word-break: break-all;
+}

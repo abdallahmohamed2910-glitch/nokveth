@@ -210,6 +210,23 @@
         'مفتاح', 'شفرة', 'نوكفيث', 'تحدي', 'حرف', 'رمز', 'صباح', 'سماء', 'أرض', 'ضوء'
     ];
 
+    var CHALLENGE_PAIRS = [
+        'صباح الخير', 'قمر الليل', 'بحر هادي', 'كلمة سر', 'عين الحقيقة',
+        'بيت كبير', 'طريق طويل', 'حلم جميل', 'نور الصبح', 'سر الكلام',
+        'مفتاح الباب', 'كتاب قديم', 'سماء صافية', 'قلب طيب', 'لون الورد'
+    ];
+
+    var CHALLENGE_LINES = [
+        'الجو حلو النهاردة',
+        'الشفرة سر الكلام',
+        'الكتاب على الطريق',
+        'سلام من نوكفيث',
+        'الحرف ليه رمز',
+        'اكتب الكلمة وافكها',
+        'الليل هادي والنجم بعيد',
+        'كل سر ليه مفتاح'
+    ];
+
     var TABS = [
         { id: 'decode', label: 'فك الشفرة' },
         { id: 'learn', label: 'تعلم' },
@@ -223,12 +240,12 @@
         { t: 'شفرة ← عربي', p: 'الصق كود زي «2, 1... 9 8 2,, 2..» في الخانة، تطلع لك «نوكفيث».' },
         { t: 'فك صورة', p: 'دوس «صورة» واختار صورة فيها شفرة. الصورة تفضل ظاهرة والكلمة تطلع تحتها.' },
         { t: 'تعلم', p: 'كل حرف ورمزه. دوس على أي حرف تسمع صوته. وتحت: الاختيارات، الرموز المتشابهة كل مجموعة لوحدها.' },
-        { t: 'تحدي عشوائي', p: 'الموقع يعرض لك شفرة عشوائية، اكتب الكلمة ودوس «تحقق».' },
-        { t: 'تحدي بكود', p: 'حد بعتلك كود؟ حطه في الخانة وهو يتفك لوحده.' },
+        { t: 'تحدي عشوائي', p: 'الموقع يعرض شفرة عشوائية بثلاث صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل».' },
+        { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك وهو يتفك لوحده.' },
         { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يطبعها، «الشفرة كاملة» كارت صورة بنطق أو من غيره. والكيبورد المخفي بيفتح الرموز.' }
     ];
 
-    var state = { word: '', mode: '', photo: null, chalWord: '' };
+    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open' };
     var ui = {};
 
     function el(tag, cls, text) {
@@ -701,10 +718,33 @@
 
     /* ---- تحدي عشوائي ---- */
 
+    var LEVELS = [
+        { id: 'easy', label: 'سهل', pool: CHALLENGE_WORDS },
+        { id: 'mid', label: 'متوسط', pool: CHALLENGE_PAIRS },
+        { id: 'hard', label: 'صعب', pool: CHALLENGE_LINES }
+    ];
+
     function buildRandom() {
         var panel = el('section', 'one-panel');
         panel.setAttribute('data-panel', 'random');
         var box = el('div', 'one-box');
+
+        var levels = el('div', 'one-levels');
+        LEVELS.forEach(function (lv) {
+            var b = el('button', 'one-level' + (lv.id === state.level ? ' is-on' : ''), lv.label);
+            b.type = 'button';
+            b.setAttribute('data-level', lv.id);
+            b.addEventListener('click', function () {
+                state.level = lv.id;
+                Array.prototype.forEach.call(levels.children, function (c) {
+                    c.classList.toggle('is-on', c.getAttribute('data-level') === lv.id);
+                });
+                newChallenge();
+            });
+            levels.appendChild(b);
+        });
+        box.appendChild(levels);
+
         var chal = el('div', 'one-chal');
 
         ui.chalGlyphs = el('div', 'one-chalglyphs');
@@ -725,15 +765,26 @@
         var newBtn = el('button', 'one-btn', 'تحدي جديد');
         newBtn.type = 'button';
         newBtn.addEventListener('click', function () { newChallenge(); });
+        var solveBtn = el('button', 'one-btn', 'شوف الحل');
+        solveBtn.type = 'button';
+        solveBtn.addEventListener('click', function () {
+            if (!state.chalWord) return;
+            ui.sol.textContent = state.chalWord;
+            ui.sol.hidden = false;
+        });
         var checkBtn = el('button', 'one-btn one-btn-primary', 'تحقق');
         checkBtn.type = 'button';
         checkBtn.addEventListener('click', checkChallenge);
         row.appendChild(newBtn);
+        row.appendChild(solveBtn);
         row.appendChild(checkBtn);
         chal.appendChild(row);
 
         ui.mark = el('div', 'one-mark');
         chal.appendChild(ui.mark);
+        ui.sol = el('div', 'one-sol');
+        ui.sol.hidden = true;
+        chal.appendChild(ui.sol);
 
         box.appendChild(chal);
         panel.appendChild(box);
@@ -741,18 +792,23 @@
     }
 
     function newChallenge() {
-        var pool = CHALLENGE_WORDS.filter(function (w) { return w !== state.chalWord; });
+        var lv = LEVELS.filter(function (l) { return l.id === state.level; })[0] || LEVELS[0];
+        var pool = lv.pool.filter(function (w) { return w !== state.chalWord; });
         state.chalWord = pool[Math.floor(Math.random() * pool.length)];
         ui.chalGlyphs.textContent = '';
         words(state.chalWord).forEach(function (word) {
+            var group = el('span', 'one-chalw');
             for (var i = 0; i < word.length; i += 1) {
                 var img = glyphImg(word[i], false);
-                if (img) ui.chalGlyphs.appendChild(img);
+                if (img) group.appendChild(img);
             }
+            ui.chalGlyphs.appendChild(group);
         });
         ui.chalIn.value = '';
         ui.mark.textContent = '';
         ui.mark.className = 'one-mark';
+        ui.sol.textContent = '';
+        ui.sol.hidden = true;
     }
 
     function checkChallenge() {
@@ -765,25 +821,120 @@
 
     /* ---- تحدي بكود ---- */
 
+    /* the old code line: NK2|dir|minutes|startedAt|content */
+    function makeChallenge(text) {
+        var sym = encodeSymbols(text);
+        if (!sym) return null;
+        var code = 'NK2|A|2|' + Date.now() + '|' + sym;
+        var link = location.origin + location.pathname + '#t=' + encodeURIComponent(code);
+        return { code: code, link: link };
+    }
+
+    function readChallenge(text) {
+        var t = String(text || '').trim();
+        if (!t) return '';
+        var hash = t.match(/#t=([^\s&]+)/);
+        if (hash) { try { t = decodeURIComponent(hash[1]); } catch (e) { t = hash[1]; } }
+        var parts = t.split('|');
+        if (parts.length >= 4) {
+            var head = parts[0].trim().toUpperCase();
+            if (head === 'NK2' || head === 'NK1') {
+                var dir = head === 'NK1' ? 'A' : (parts[1].trim().toUpperCase() === 'B' ? 'B' : 'A');
+                var content = head === 'NK1' ? parts.slice(3).join('|') : parts.slice(4).join('|');
+                content = content.trim();
+                return dir === 'B' ? normalize(content) : decode(content);
+            }
+        }
+        return decode(t);
+    }
+
+    function copyText(text, btn) {
+        var label = btn.textContent;
+        var done = function () {
+            btn.textContent = 'اتنسخ ✓';
+            setTimeout(function () { btn.textContent = label; }, 1200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, done);
+        } else { done(); }
+    }
+
     function buildCode() {
         var panel = el('section', 'one-panel');
         panel.setAttribute('data-panel', 'code');
         var box = el('div', 'one-box');
 
+        var modes = el('div', 'one-modes');
+        var mkBtn = el('button', 'one-mode', 'اعمل تحدي');
+        mkBtn.type = 'button';
+        var opBtn = el('button', 'one-mode', 'افتح تحدي');
+        opBtn.type = 'button';
+        modes.appendChild(mkBtn);
+        modes.appendChild(opBtn);
+        box.appendChild(modes);
+
+        /* ---- make a challenge ---- */
+        var makePane = el('div', 'one-pane');
+        var makeRow = el('div', 'one-inrow');
+        ui.makeIn = document.createElement('textarea');
+        ui.makeIn.className = 'one-in';
+        ui.makeIn.rows = 2;
+        ui.makeIn.placeholder = 'كلمة أو جملة';
+        ui.makeIn.spellcheck = false;
+        makeRow.appendChild(ui.makeIn);
+        makePane.appendChild(makeRow);
+
+        var makeGo = el('button', 'one-btn one-btn-primary one-makego', 'اعمل الكود');
+        makeGo.type = 'button';
+        makePane.appendChild(makeGo);
+
+        ui.makeOut = el('div', 'one-out');
+        ui.makeOut.hidden = true;
+        ui.makeCode = el('div', 'one-codebox');
+        ui.makeOut.appendChild(ui.makeCode);
+        ui.makeLink = el('div', 'one-linkline');
+        ui.makeOut.appendChild(ui.makeLink);
+        var makeTools = el('div', 'one-tools');
+        var copyCode = el('button', 'one-tool', 'نسخ الكود');
+        copyCode.type = 'button';
+        copyCode.addEventListener('click', function () {
+            if (ui.makeCode.textContent) copyText(ui.makeCode.textContent, copyCode);
+        });
+        var copyLink = el('button', 'one-tool', 'نسخ اللينك');
+        copyLink.type = 'button';
+        copyLink.addEventListener('click', function () {
+            if (ui.makeLink.textContent) copyText(ui.makeLink.textContent, copyLink);
+        });
+        makeTools.appendChild(copyCode);
+        makeTools.appendChild(copyLink);
+        ui.makeOut.appendChild(makeTools);
+        makePane.appendChild(ui.makeOut);
+        box.appendChild(makePane);
+
+        makeGo.addEventListener('click', function () {
+            var made = makeChallenge(ui.makeIn.value);
+            if (!made) return;
+            ui.makeCode.textContent = made.code;
+            ui.makeLink.textContent = made.link;
+            ui.makeOut.hidden = false;
+        });
+
+        /* ---- open someone else's challenge ---- */
+        var openPane = el('div', 'one-pane');
         var inrow = el('div', 'one-inrow');
         ui.codeIn = document.createElement('textarea');
         ui.codeIn.className = 'one-in';
         ui.codeIn.rows = 2;
-        ui.codeIn.placeholder = 'الكود';
+        ui.codeIn.placeholder = 'الكود أو اللينك';
         ui.codeIn.spellcheck = false;
         ui.codeIn.addEventListener('input', function () {
             var text = ui.codeIn.value.trim();
-            var arabic = text ? decode(text) : '';
+            var arabic = text ? readChallenge(text) : '';
             if (arabic) { showCodeArabic(arabic); syncToPage(arabic); }
             else { ui.codeOut.hidden = true; ui.codeValue.textContent = ''; ui.codeWord = ''; }
         });
         inrow.appendChild(ui.codeIn);
-        box.appendChild(inrow);
+        openPane.appendChild(inrow);
 
         ui.codeOut = el('div', 'one-out');
         ui.codeOut.hidden = true;
@@ -793,14 +944,7 @@
         var copyBtn = el('button', 'one-tool', 'نسخ');
         copyBtn.type = 'button';
         copyBtn.addEventListener('click', function () {
-            if (!ui.codeWord) return;
-            var done = function () {
-                copyBtn.textContent = 'اتنسخ ✓';
-                setTimeout(function () { copyBtn.textContent = 'نسخ'; }, 1200);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(ui.codeWord).then(done, done);
-            } else { done(); }
+            if (ui.codeWord) copyText(ui.codeWord, copyBtn);
         });
         var sayBtn = el('button', 'one-tool', 'نطق');
         sayBtn.type = 'button';
@@ -813,7 +957,20 @@
         tools.appendChild(copyBtn);
         tools.appendChild(sayBtn);
         ui.codeOut.appendChild(tools);
-        box.appendChild(ui.codeOut);
+        openPane.appendChild(ui.codeOut);
+        box.appendChild(openPane);
+
+        var paint = function () {
+            var make = state.codeMode === 'make';
+            mkBtn.classList.toggle('is-on', make);
+            opBtn.classList.toggle('is-on', !make);
+            makePane.hidden = !make;
+            openPane.hidden = make;
+        };
+        mkBtn.addEventListener('click', function () { state.codeMode = 'make'; paint(); });
+        opBtn.addEventListener('click', function () { state.codeMode = 'open'; paint(); });
+        ui.setCodeMode = function (mode) { state.codeMode = mode; paint(); };
+        paint();
 
         panel.appendChild(box);
         return panel;
@@ -1078,6 +1235,17 @@
             readGlyphs().then(function () { fillLearn(); });
         }
         document.documentElement.classList.add('one-on');
+        var hash = location.hash || '';
+        if (hash.indexOf('#t=') === 0) {
+            var incoming = '';
+            try { incoming = decodeURIComponent(hash.slice(3)); } catch (e) { incoming = hash.slice(3); }
+            showTab('code');
+            if (ui.setCodeMode) ui.setCodeMode('open');
+            ui.codeIn.value = incoming;
+            var arabic = readChallenge(incoming);
+            if (arabic) { showCodeArabic(arabic); syncToPage(arabic); }
+            return;
+        }
         ui.field.focus();
     }
 
