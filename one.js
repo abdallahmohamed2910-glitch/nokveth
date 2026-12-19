@@ -185,126 +185,220 @@
         await wait(220);
     }
 
+
     /* ---- the page ---- */
 
-    var box, field, out, value, tools, copyBtn, sayBtn, note, fileInput, kbHost, kbToggle;
-    var copyText = '';
-    var mode = '';
+    var LETTERS = ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش',
+        'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'];
+
+    var FAMILY_ROWS = [
+        ['ا', 'د', 'ذ', 'ر', 'ز', 'و'],
+        ['ب', 'ت', 'ث', 'ن', 'ي'],
+        ['ح', 'خ', 'ج'],
+        ['س', 'ش'],
+        ['ص', 'ض'],
+        ['ط', 'ظ'],
+        ['ع', 'غ'],
+        ['ف', 'ق'],
+        ['ك', 'ل', 'م', 'ه']
+    ];
+
+    var CHALLENGE_WORDS = [
+        'سلام', 'قمر', 'شمس', 'بحر', 'نجم', 'كتاب', 'قلم', 'باب', 'ورد', 'عسل',
+        'ليل', 'نور', 'حجر', 'مطر', 'ريح', 'سحاب', 'نهر', 'جبل', 'طريق', 'بيت',
+        'قلب', 'عين', 'يد', 'شعر', 'صوت', 'لون', 'حلم', 'فكرة', 'كلمة', 'سر',
+        'مفتاح', 'شفرة', 'نوكفيث', 'تحدي', 'حرف', 'رمز', 'صباح', 'سماء', 'أرض', 'ضوء'
+    ];
+
+    var TABS = [
+        { id: 'decode', label: 'فك الشفرة' },
+        { id: 'learn', label: 'تعلم' },
+        { id: 'random', label: 'تحدي<br>عشوائي' },
+        { id: 'code', label: 'تحدي<br>بكود' }
+    ];
+
+    var TOUR = [
+        { t: 'فك الشفرة', p: 'اكتب عربي تطلع الشفرة، والصق شفرة تطلع عربي. وزرار «صورة» يفك صورة الشفرة.' },
+        { t: 'تعلم', p: 'الحروف ورموزها. دوس على أي حرف تسمع صوته، وتحت شبكة الرموز المتشابهة.' },
+        { t: 'تحدي عشوائي', p: 'شفرة عشوائية فكها واكتب الكلمة.' },
+        { t: 'تحدي بكود', p: 'حد يديك كود؟ حطه هنا وهو يتفك.' }
+    ];
+
+    var state = { word: '', mode: '', photo: null, chalWord: '' };
+    var ui = {};
 
     function el(tag, cls, text) {
         var node = document.createElement(tag);
         if (cls) node.className = cls;
-        if (text) node.textContent = text;
+        if (text !== undefined && text !== null) node.textContent = text;
         return node;
     }
 
-    function build() {
+    function svg(path) {
+        var wrap = document.createElement('span');
+        wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+            + 'stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+        return wrap.firstChild;
+    }
+
+    function glyphImg(letter, tap) {
+        if (!GLYPH[letter]) return null;
+        var img = document.createElement('img');
+        img.className = tap ? 'nk-glyph nk-glyph-tap' : 'nk-glyph';
+        img.alt = letter;
+        img.src = GLYPH[letter];
+        return img;
+    }
+
+    /* ---- the shell: title, four tabs, four places ---- */
+
+    function buildShell() {
         var page = el('div', 'one-page');
         page.dir = 'rtl';
 
-        var title = el('h1', 'one-title', 'Nokveth Cipher');
-        page.appendChild(title);
+        var head = el('div', 'one-head');
+        head.appendChild(el('h1', 'one-title', 'Nokveth Cipher'));
+        var tourBtn = el('button', 'one-tourbtn');
+        tourBtn.type = 'button';
+        tourBtn.appendChild(svg('<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>'));
+        tourBtn.appendChild(document.createTextNode('الجولة'));
+        tourBtn.addEventListener('click', function () { openTour(); });
+        head.appendChild(tourBtn);
+        page.appendChild(head);
 
-        box = el('div', 'one-box');
+        var tabs = el('div', 'one-tabs');
+        ui.tabs = {};
+        TABS.forEach(function (t) {
+            var b = el('button', 'one-tab');
+            b.type = 'button';
+            b.innerHTML = t.label;
+            b.setAttribute('aria-label', t.label.replace('<br>', ' '));
+            b.addEventListener('click', function () { showTab(t.id); });
+            tabs.appendChild(b);
+            ui.tabs[t.id] = b;
+        });
+        page.appendChild(tabs);
+
+        var panels = el('div', 'one-panels');
+        ui.panels = {
+            decode: buildDecode(),
+            learn: buildLearn(),
+            random: buildRandom(),
+            code: buildCode()
+        };
+        Object.keys(ui.panels).forEach(function (k) { panels.appendChild(ui.panels[k]); });
+        page.appendChild(panels);
+
+        document.body.appendChild(page);
+        showTab('decode');
+    }
+
+    function showTab(id) {
+        Object.keys(ui.panels).forEach(function (k) {
+            ui.panels[k].classList.toggle('is-on', k === id);
+            ui.tabs[k].classList.toggle('is-on', k === id);
+        });
+        if (id === 'random' && !state.chalWord) newChallenge();
+    }
+
+    /* ---- فك الشفرة ---- */
+
+    function buildDecode() {
+        var panel = el('section', 'one-panel is-on');
+        panel.setAttribute('data-panel', 'decode');
+        var box = el('div', 'one-box');
 
         var top = el('div', 'one-top');
-        field = document.createElement('textarea');
-        field.className = 'one-in';
-        field.rows = 2;
-        field.placeholder = 'اكتب هنا… مثال: نوكفيث';
-        field.spellcheck = false;
-        top.appendChild(field);
+
+        ui.shot = el('div', 'one-shot');
+        ui.shot.hidden = true;
+        ui.shotImg = document.createElement('img');
+        ui.shotImg.className = 'one-shotimg';
+        ui.shotImg.alt = '';
+        var shotX = el('button', 'one-shotx', '×');
+        shotX.type = 'button';
+        shotX.setAttribute('aria-label', 'شيل الصورة');
+        shotX.addEventListener('click', function () { clearPhoto(); });
+        ui.shot.appendChild(ui.shotImg);
+        ui.shot.appendChild(shotX);
+        top.appendChild(ui.shot);
+
+        var inrow = el('div', 'one-inrow');
+        ui.field = document.createElement('textarea');
+        ui.field.className = 'one-in';
+        ui.field.rows = 2;
+        ui.field.placeholder = 'اكتب هنا… مثال: نوكفيث';
+        ui.field.spellcheck = false;
+        ui.field.addEventListener('input', function () {
+            if (state.photo) clearPhoto(true);
+            render();
+        });
+        inrow.appendChild(ui.field);
 
         var imageBtn = el('button', 'one-image');
         imageBtn.type = 'button';
-        imageBtn.setAttribute('aria-label', 'إضافة صورة فيها شفرة');
-        imageBtn.appendChild(el('span', 'one-imageicon', '▣'));
+        imageBtn.setAttribute('aria-label', 'صورة فيها شفرة');
+        var icon = el('span', 'one-imageicon', '▣');
+        imageBtn.appendChild(icon);
         imageBtn.appendChild(el('span', 'one-imagelabel', 'صورة'));
-        top.appendChild(imageBtn);
+        inrow.appendChild(imageBtn);
+        top.appendChild(inrow);
         box.appendChild(top);
 
-        out = el('div', 'one-out');
-        out.hidden = true;
-        value = el('div', 'one-value');
-        out.appendChild(value);
-        tools = el('div', 'one-tools');
-        sayBtn = el('button', 'one-tool', 'نطق');
-        sayBtn.type = 'button';
-        copyBtn = el('button', 'one-tool', 'نسخ');
-        copyBtn.type = 'button';
-        tools.appendChild(sayBtn);
-        tools.appendChild(copyBtn);
-        out.appendChild(tools);
-        box.appendChild(out);
+        ui.out = el('div', 'one-out');
+        ui.out.hidden = true;
+        ui.value = el('div', 'one-value');
+        ui.out.appendChild(ui.value);
+
+        var tools = el('div', 'one-tools');
+        ui.printBtn = el('button', 'one-tool', 'طبع الشفرة');
+        ui.cardBtn = el('button', 'one-tool', 'الشفرة كاملة');
+        [ui.printBtn, ui.cardBtn].forEach(function (b) {
+            b.type = 'button';
+            tools.appendChild(b);
+        });
+        ui.printBtn.addEventListener('click', function () { printSheet(); });
+        ui.cardBtn.addEventListener('click', function () { openCard(); });
+        ui.out.appendChild(tools);
+        box.appendChild(ui.out);
 
         var kbWrap = el('div', 'one-kbwrap');
-        kbToggle = el('button', 'one-kbtoggle', '⌨ الكيبورد');
-        kbToggle.type = 'button';
-        kbToggle.setAttribute('aria-expanded', 'false');
-        kbWrap.appendChild(kbToggle);
-        kbHost = el('div', 'one-kbhost');
-        kbHost.hidden = true;
-        kbWrap.appendChild(kbHost);
+        ui.kbToggle = el('button', 'one-kbtoggle');
+        ui.kbToggle.type = 'button';
+        ui.kbToggle.setAttribute('aria-expanded', 'false');
+        ui.kbToggle.appendChild(el('span', '', '⌨'));
+        ui.kbLabel = el('span', '', 'الكيبورد');
+        ui.kbToggle.appendChild(ui.kbLabel);
+        kbWrap.appendChild(ui.kbToggle);
+        ui.kbHost = el('div', 'one-kbhost');
+        ui.kbHost.hidden = true;
+        kbWrap.appendChild(ui.kbHost);
         box.appendChild(kbWrap);
 
-        page.appendChild(box);
+        panel.appendChild(box);
 
-        note = el('p', 'one-note');
-        note.hidden = true;
-        page.appendChild(note);
+        ui.fileInput = document.createElement('input');
+        ui.fileInput.type = 'file';
+        ui.fileInput.accept = 'image/*';
+        ui.fileInput.hidden = true;
+        panel.appendChild(ui.fileInput);
 
-        fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = 'image/*';
-        fileInput.hidden = true;
-        page.appendChild(fileInput);
-
-        document.body.appendChild(page);
-
-        imageBtn.addEventListener('click', function () { fileInput.click(); });
-        fileInput.addEventListener('change', function () {
-            var file = fileInput.files && fileInput.files[0];
-            fileInput.value = '';
+        imageBtn.addEventListener('click', function () { ui.fileInput.click(); });
+        ui.fileInput.addEventListener('change', function () {
+            var file = ui.fileInput.files && ui.fileInput.files[0];
+            ui.fileInput.value = '';
             if (file) fromImage(file);
         });
 
-        field.addEventListener('input', function () { render(); });
-
-        copyBtn.addEventListener('click', function () {
-            if (!copyText) return;
-            var done = function () {
-                copyBtn.textContent = 'اتنسخ ✓';
-                setTimeout(function () { copyBtn.textContent = 'نسخ'; }, 1200);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(copyText).then(done, done);
-            } else {
-                done();
-            }
+        ui.kbToggle.addEventListener('click', function () {
+            var open = ui.kbHost.hidden;
+            ui.kbHost.hidden = !open;
+            ui.kbLabel.textContent = open ? 'اقفل الكيبورد' : 'الكيبورد';
+            ui.kbToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open && !ui.kbHost.childElementCount) ui.kbHost.appendChild(buildKeyboard());
         });
 
-        sayBtn.addEventListener('click', function () {
-            var say = document.querySelector('.nk-out .nk-sayall');
-            if (say) say.click();
-        });
-
-        kbToggle.addEventListener('click', function () {
-            var open = kbHost.hidden;
-            kbHost.hidden = !open;
-            kbToggle.textContent = open ? '⌨ اقفل الكيبورد' : '⌨ الكيبورد';
-            kbToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            if (open && !kbHost.childElementCount) {
-                kbHost.appendChild(buildKeyboard());
-                if (Object.keys(GLYPH).length < 20) {
-                    readGlyphs().then(function () {
-                        kbHost.textContent = '';
-                        kbHost.appendChild(buildKeyboard());
-                    });
-                }
-            }
-        });
-
-        document.documentElement.classList.add('one-on');
+        return panel;
     }
 
     /* ---- the keyboard, behind the button ---- */
@@ -316,6 +410,7 @@
     ];
 
     function insert(text) {
+        var field = ui.field;
         var start = field.selectionStart;
         var end = field.selectionEnd;
         var current = field.value || '';
@@ -327,16 +422,27 @@
         render();
     }
 
+    function backspace() {
+        var field = ui.field;
+        var start = field.selectionStart;
+        var end = field.selectionEnd;
+        var current = field.value || '';
+        if (start === null || start === undefined) { start = current.length; end = current.length; }
+        if (start === 0 && end === 0) return;
+        if (start === end) start = Math.max(0, start - 1);
+        field.value = current.slice(0, start) + current.slice(end);
+        field.setSelectionRange(start, start);
+        field.focus();
+        render();
+    }
+
     function key(letter) {
         var b = el('button', 'one-key');
         b.type = 'button';
         b.setAttribute('aria-label', 'رمز ' + letter);
-        if (GLYPH[letter]) {
-            var img = document.createElement('img');
-            img.src = GLYPH[letter];
-            img.alt = letter;
-            b.appendChild(img);
-        }
+        var img = glyphImg(letter, false);
+        if (img) b.appendChild(img);
+        else b.textContent = letter;
         b.addEventListener('click', function () { insert(letter); });
         return b;
     }
@@ -352,28 +458,25 @@
         var del = el('button', 'one-key one-key-del', '⌫');
         del.type = 'button';
         del.setAttribute('aria-label', 'امسح');
-        del.addEventListener('click', function () {
-            var start = field.selectionStart;
-            var end = field.selectionEnd;
-            var current = field.value || '';
-            if (start === null || start === undefined) { start = current.length; end = current.length; }
-            if (start === 0 && end === 0) return;
-            if (start === end) start = Math.max(0, start - 1);
-            field.value = current.slice(0, start) + current.slice(end);
-            field.setSelectionRange(start, start);
-            field.focus();
-            render();
-        });
+        del.addEventListener('click', backspace);
         kb.lastChild.appendChild(del);
 
         var bottom = el('div', 'one-kbrow one-kbbottom');
+        var copyKey = el('button', 'one-key one-key-mini', 'نسخ');
+        copyKey.type = 'button';
+        copyKey.addEventListener('click', function () { copyResult(copyKey); });
         var space = el('button', 'one-key one-key-space', 'مسافة');
         space.type = 'button';
         space.addEventListener('click', function () { insert(' '); });
+        var sayKey = el('button', 'one-key one-key-mini', 'نطق');
+        sayKey.type = 'button';
+        sayKey.addEventListener('click', function () { sayWord(); });
         var enter = el('button', 'one-key one-key-enter', '↵');
         enter.type = 'button';
         enter.addEventListener('click', function () { insert('\n'); });
+        bottom.appendChild(copyKey);
         bottom.appendChild(space);
+        bottom.appendChild(sayKey);
         bottom.appendChild(enter);
         kb.appendChild(bottom);
         return kb;
@@ -381,22 +484,7 @@
 
     /* ---- what the box shows ---- */
 
-    function showNote(text) {
-        if (!text) { note.hidden = true; note.textContent = ''; return; }
-        note.textContent = text;
-        note.hidden = false;
-    }
-
-    function clearResult() {
-        out.hidden = true;
-        value.textContent = '';
-        copyText = '';
-        mode = '';
-        showNote('');
-    }
-
     function syncToPage(text) {
-        /* the page keeps its own copy so «نطق» has something to read */
         var pageField = document.querySelector('.nk-panel .nk-in');
         if (!pageField) return;
         var proto = pageField instanceof HTMLTextAreaElement
@@ -408,127 +496,564 @@
         pageField.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
+    function clearResult() {
+        ui.out.hidden = true;
+        ui.value.textContent = '';
+        ui.copyText = '';
+        state.word = '';
+        state.mode = '';
+    }
+
     function showArabic(text) {
-        value.textContent = '';
-        value.appendChild(el('div', 'one-arabic', text));
-        copyText = text;
-        mode = 'read';
-        sayBtn.hidden = true;
-        out.hidden = false;
+        state.word = text;
+        state.mode = 'read';
+        ui.value.textContent = '';
+        ui.value.appendChild(el('div', 'one-arabic', text));
+        ui.copyText = text;
+        ui.out.hidden = false;
     }
 
-    function paintFromGlyphs(text) {
-        var glyphs = el('div', 'one-glyphs');
-        words(text).forEach(function (word) {
+    function showGlyphs(text) {
+        state.word = text;
+        state.mode = 'write';
+        ui.copyText = encodeDigits(text);
+        var wrap = el('div', 'one-glyphs');
+        String(text).split('\n').forEach(function (raw) {
             var line = el('div', 'one-glyphword');
-            for (var i = 0; i < word.length; i += 1) {
-                var c = word[i];
-                if (GLYPH[c]) {
-                    var img = document.createElement('img');
-                    img.src = GLYPH[c];
-                    img.alt = c;
-                    line.appendChild(img);
-                }
+            var clean = normalize(raw);
+            for (var i = 0; i < clean.length; i += 1) {
+                var c = clean[i];
+                if (/\s/.test(c)) { line.appendChild(el('span', 'one-gap')); continue; }
+                var img = glyphImg(c, false);
+                if (img) line.appendChild(img);
             }
-            glyphs.appendChild(line);
+            wrap.appendChild(line);
         });
-        value.textContent = '';
-        value.appendChild(glyphs);
-    }
-
-    /* the page renders the symbols itself; use its own output when it is there */
-    function paintFromPage(text, tries) {
-        var word = document.querySelector('.nk-out .nk-word');
-        if (word && word.querySelectorAll('img').length) {
-            var copy = word.cloneNode(true);
-            copy.className = 'one-glyphs';
-            value.textContent = '';
-            value.appendChild(copy);
-            return;
-        }
-        if (tries > 0) { setTimeout(function () { paintFromPage(text, tries - 1); }, 40); return; }
-        paintFromGlyphs(text);
-    }
-
-    function showSymbols(text) {
-        copyText = encodeDigits(text);
-        mode = 'write';
-        sayBtn.hidden = false;
-        out.hidden = false;
-        if (Object.keys(GLYPH).length >= 20) paintFromGlyphs(text);
-        else paintFromPage(text, 8);
+        ui.value.textContent = '';
+        ui.value.appendChild(wrap);
+        ui.out.hidden = false;
     }
 
     function render() {
-        var text = field.value.trim();
+        var text = ui.field.value.trim();
         if (!text) { clearResult(); syncToPage(''); return; }
-        if (HAS_ARABIC.test(text)) {
-            showSymbols(text);
-            syncToPage(text);
-            return;
-        }
+        if (HAS_ARABIC.test(text)) { showGlyphs(text); syncToPage(text); return; }
         var arabic = decode(text);
-        if (arabic) {
-            showArabic(arabic);
-            syncToPage('');
+        if (arabic) { showArabic(arabic); syncToPage(arabic); }
+        else { clearResult(); syncToPage(''); }
+    }
+
+    function copyResult(btn) {
+        if (!ui.copyText) return;
+        var done = function () {
+            var old = btn.textContent;
+            btn.textContent = 'اتنسخ ✓';
+            setTimeout(function () { btn.textContent = old; }, 1200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(ui.copyText).then(done, done);
         } else {
+            done();
+        }
+    }
+
+    function sayWord() {
+        if (!state.word) return;
+        syncToPage(state.word);
+        var say = document.querySelector('.nk-out .nk-sayall')
+            || document.querySelector('.nk-sayall');
+        if (say) say.click();
+    }
+
+    /* ---- a photo of a cipher ---- */
+
+    function clearPhoto(keepWord) {
+        state.photo = null;
+        ui.shot.hidden = true;
+        ui.shotImg.removeAttribute('src');
+        if (!keepWord) {
+            ui.field.value = '';
             clearResult();
             syncToPage('');
         }
     }
 
-    /* ---- a photo of a cipher ---- */
-
     async function fromImage(file) {
-        showNote('بقرا الصورة…');
+        state.photo = file;
+        try {
+            ui.shotImg.src = URL.createObjectURL(file);
+            ui.shot.hidden = false;
+        } catch (e) { /* no preview */ }
+
         openTab('صورة');
-        await wait(300);
+        await wait(320);
 
         var picker = document.querySelector('.nk-file:not([capture])') || document.querySelector('.nk-file');
-        if (!picker) { showNote('الصورة مش متاحة دلوقتي.'); openTab('أكتب'); return; }
+        if (!picker) { openTab('أكتب'); return; }
 
         try {
             var dt = new DataTransfer();
             dt.items.add(file);
             picker.files = dt.files;
+            picker.dispatchEvent(new Event('input', { bubbles: true }));
             picker.dispatchEvent(new Event('change', { bubbles: true }));
         } catch (err) {
-            showNote('الصورة مش راضية تتحمّل هنا.');
             openTab('أكتب');
             return;
         }
 
-        await wait(500);
+        /* the build is React; if the plain event did not land, hand it the file
+           through its own onChange, which is the same handler the picker calls */
+        await wait(700);
+        if (!document.querySelector('.nk-panel .nk-photo img, .nk-photo img, .nk-photo-in')) {
+            var key = Object.keys(picker).filter(function (k) { return k.indexOf('__reactProps') === 0; })[0];
+            var props = key ? picker[key] : null;
+            if (props && typeof props.onChange === 'function') {
+                try {
+                    props.onChange({ target: picker, currentTarget: picker, preventDefault: function () {}, stopPropagation: function () {} });
+                } catch (e) { /* the plain event path stays */ }
+            }
+        }
+
         var readBtn = null;
-        var buttons = document.querySelectorAll('.nk-panel .nk-btn-primary');
-        Array.prototype.forEach.call(buttons, function (b) {
-            if (!readBtn && b.textContent.trim() === 'فكّها لوحده') readBtn = b;
-        });
-        if (!readBtn) { showNote('مش لاقي زرار الفك.'); openTab('أكتب'); return; }
+        for (var k = 0; k < 28; k += 1) {
+            await wait(250);
+            Array.prototype.forEach.call(document.querySelectorAll('.nk-panel .nk-btn-primary, .nk-panel .nk-btn'), function (b) {
+                var label = b.textContent.trim();
+                if (!readBtn && /فكّها|فكها|اقرأ|افك/.test(label)) readBtn = b;
+            });
+            if (readBtn) break;
+        }
+        if (!readBtn) { openTab('أكتب'); return; }
         readBtn.click();
 
-        var result = null;
-        for (var i = 0; i < 48; i += 1) {
+        var result = '';
+        for (var i = 0; i < 56; i += 1) {
             await wait(250);
             var node = document.querySelector('.nk-autoresult .nk-result');
             if (node && node.textContent.trim()) { result = node.textContent.trim(); break; }
             var status = document.querySelector('.nk-panel .nk-hint[role="status"]');
             if (status && /مش واضحة|مش شايف|ERR/.test(status.textContent)) break;
         }
+        openTab('أكتب');
+        await wait(160);
 
         if (result) {
-            field.value = result;
+            ui.field.value = '';
             showArabic(result);
-            syncToPage('');
-            showNote('');
+            syncToPage(result);
         } else {
-            var hint = document.querySelector('.nk-panel .nk-hint[role="status"]');
             clearResult();
-            showNote(hint && hint.textContent.trim()
-                ? 'الصورة مش واضحة كفاية. جرّب صورة أوضح.'
-                : 'مفيش رموز واضحة في الصورة دي.');
         }
-        openTab('أكتب');
+    }
+
+    /* ---- تعلم ---- */
+
+    function buildLearn() {
+        var panel = el('section', 'one-panel');
+        panel.setAttribute('data-panel', 'learn');
+        var box = el('div', 'one-box');
+
+        ui.grid = el('div', 'one-grid');
+        box.appendChild(ui.grid);
+
+        ui.fams = el('div', 'one-fams');
+        box.appendChild(ui.fams);
+
+        fillLearn();
+        panel.appendChild(box);
+        return panel;
+    }
+
+    function fillLearn() {
+        ui.grid.textContent = '';
+        LETTERS.forEach(function (letter) {
+            var b = el('button', 'one-cell');
+            b.type = 'button';
+            b.setAttribute('aria-label', 'صوت ' + letter);
+            b.appendChild(el('span', 'one-let', letter));
+            var img = glyphImg(letter, true);
+            if (img) b.appendChild(img);
+            b.addEventListener('click', function (ev) {
+                if (img && ev.target !== img) img.click();
+            });
+            ui.grid.appendChild(b);
+        });
+
+        ui.fams.textContent = '';
+        FAMILY_ROWS.forEach(function (row) {
+            var b = el('button', 'one-fam');
+            b.type = 'button';
+            b.setAttribute('aria-label', 'صوت ' + row.join(' '));
+            var img = glyphImg(row[0], true);
+            if (img) b.appendChild(img);
+            b.appendChild(el('span', '', row.join(' ')));
+            b.addEventListener('click', function (ev) {
+                if (img && ev.target !== img) img.click();
+            });
+            ui.fams.appendChild(b);
+        });
+    }
+
+    /* ---- تحدي عشوائي ---- */
+
+    function buildRandom() {
+        var panel = el('section', 'one-panel');
+        panel.setAttribute('data-panel', 'random');
+        var box = el('div', 'one-box');
+        var chal = el('div', 'one-chal');
+
+        ui.chalGlyphs = el('div', 'one-chalglyphs');
+        chal.appendChild(ui.chalGlyphs);
+
+        ui.chalIn = document.createElement('input');
+        ui.chalIn.className = 'one-chalin';
+        ui.chalIn.type = 'text';
+        ui.chalIn.placeholder = 'الكلمة';
+        ui.chalIn.autocomplete = 'off';
+        ui.chalIn.spellcheck = false;
+        ui.chalIn.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); checkChallenge(); }
+        });
+        chal.appendChild(ui.chalIn);
+
+        var row = el('div', 'one-chalrow');
+        var newBtn = el('button', 'one-btn', 'تحدي جديد');
+        newBtn.type = 'button';
+        newBtn.addEventListener('click', function () { newChallenge(); });
+        var checkBtn = el('button', 'one-btn one-btn-primary', 'تحقق');
+        checkBtn.type = 'button';
+        checkBtn.addEventListener('click', checkChallenge);
+        row.appendChild(newBtn);
+        row.appendChild(checkBtn);
+        chal.appendChild(row);
+
+        ui.mark = el('div', 'one-mark');
+        chal.appendChild(ui.mark);
+
+        box.appendChild(chal);
+        panel.appendChild(box);
+        return panel;
+    }
+
+    function newChallenge() {
+        var pool = CHALLENGE_WORDS.filter(function (w) { return w !== state.chalWord; });
+        state.chalWord = pool[Math.floor(Math.random() * pool.length)];
+        ui.chalGlyphs.textContent = '';
+        words(state.chalWord).forEach(function (word) {
+            for (var i = 0; i < word.length; i += 1) {
+                var img = glyphImg(word[i], false);
+                if (img) ui.chalGlyphs.appendChild(img);
+            }
+        });
+        ui.chalIn.value = '';
+        ui.mark.textContent = '';
+        ui.mark.className = 'one-mark';
+    }
+
+    function checkChallenge() {
+        var answer = normalize(ui.chalIn.value || '').replace(/\s+/g, '');
+        if (!answer) return;
+        var right = normalize(state.chalWord).replace(/\s+/g, '');
+        ui.mark.className = 'one-mark ' + (answer === right ? 'ok' : 'no');
+        ui.mark.textContent = answer === right ? '✓' : '✗';
+    }
+
+    /* ---- تحدي بكود ---- */
+
+    function buildCode() {
+        var panel = el('section', 'one-panel');
+        panel.setAttribute('data-panel', 'code');
+        var box = el('div', 'one-box');
+
+        var inrow = el('div', 'one-inrow');
+        ui.codeIn = document.createElement('textarea');
+        ui.codeIn.className = 'one-in';
+        ui.codeIn.rows = 2;
+        ui.codeIn.placeholder = 'الكود';
+        ui.codeIn.spellcheck = false;
+        ui.codeIn.addEventListener('input', function () {
+            var text = ui.codeIn.value.trim();
+            var arabic = text ? decode(text) : '';
+            if (arabic) { showCodeArabic(arabic); syncToPage(arabic); }
+            else { ui.codeOut.hidden = true; ui.codeValue.textContent = ''; ui.codeWord = ''; }
+        });
+        inrow.appendChild(ui.codeIn);
+        box.appendChild(inrow);
+
+        ui.codeOut = el('div', 'one-out');
+        ui.codeOut.hidden = true;
+        ui.codeValue = el('div', 'one-value');
+        ui.codeOut.appendChild(ui.codeValue);
+        var tools = el('div', 'one-tools');
+        var copyBtn = el('button', 'one-tool', 'نسخ');
+        copyBtn.type = 'button';
+        copyBtn.addEventListener('click', function () {
+            if (!ui.codeWord) return;
+            var done = function () {
+                copyBtn.textContent = 'اتنسخ ✓';
+                setTimeout(function () { copyBtn.textContent = 'نسخ'; }, 1200);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(ui.codeWord).then(done, done);
+            } else { done(); }
+        });
+        var sayBtn = el('button', 'one-tool', 'نطق');
+        sayBtn.type = 'button';
+        sayBtn.addEventListener('click', function () {
+            if (!ui.codeWord) return;
+            syncToPage(ui.codeWord);
+            var say = document.querySelector('.nk-out .nk-sayall') || document.querySelector('.nk-sayall');
+            if (say) say.click();
+        });
+        tools.appendChild(copyBtn);
+        tools.appendChild(sayBtn);
+        ui.codeOut.appendChild(tools);
+        box.appendChild(ui.codeOut);
+
+        panel.appendChild(box);
+        return panel;
+    }
+
+    function showCodeArabic(text) {
+        ui.codeWord = text;
+        ui.codeValue.textContent = '';
+        ui.codeValue.appendChild(el('div', 'one-arabic', text));
+        ui.codeOut.hidden = false;
+    }
+
+    /* ---- الشفرة كاملة: the card ---- */
+
+    function veil(child) {
+        var v = el('div', 'one-veil');
+        v.appendChild(child);
+        v.addEventListener('click', function (ev) { if (ev.target === v) closeVeil(v); });
+        document.body.appendChild(v);
+        return v;
+    }
+
+    function closeVeil(v) {
+        if (v && v.parentNode) v.parentNode.removeChild(v);
+    }
+
+    function openCard() {
+        if (!state.word) return;
+        var wrap = el('div', 'one-cardwrap');
+        var card = el('div', 'one-card');
+        card.appendChild(el('div', 'one-cardt', 'Nokveth Cipher'));
+
+        var row = el('div', 'one-cardg');
+        state.word.split('').forEach(function (letter) {
+            var img = glyphImg(letter, false);
+            if (img) row.appendChild(img);
+        });
+        card.appendChild(row);
+
+        var wordLine = el('div', 'one-cardw', state.word);
+        card.appendChild(wordLine);
+        wrap.appendChild(card);
+
+        var foot = el('div', 'one-cardrow');
+        var sw = el('label', 'one-sw');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        sw.appendChild(cb);
+        sw.appendChild(document.createElement('i'));
+        sw.appendChild(document.createTextNode('مع النطق'));
+        foot.appendChild(sw);
+
+        var btns = el('div', 'one-tools');
+        var save = el('button', 'one-tool', 'حفظ الصورة');
+        save.type = 'button';
+        save.addEventListener('click', function () { saveCard(cb.checked, save); });
+        var pr = el('button', 'one-tool', 'طبع');
+        pr.type = 'button';
+        pr.addEventListener('click', function () { printCard(cb.checked); });
+        var close = el('button', 'one-tool', 'اقفل');
+        close.type = 'button';
+        close.addEventListener('click', function () { closeVeil(wrap.parentNode); });
+        btns.appendChild(save);
+        btns.appendChild(pr);
+        btns.appendChild(close);
+        foot.appendChild(btns);
+        wrap.appendChild(foot);
+
+        cb.addEventListener('change', function () { wordLine.style.display = cb.checked ? '' : 'none'; });
+
+        veil(wrap);
+    }
+
+    function loadImg(src) {
+        return new Promise(function (resolve) {
+            var im = new Image();
+            im.onload = function () { resolve(im); };
+            im.onerror = function () { resolve(null); };
+            im.src = src;
+        });
+    }
+
+    function roundRect(g, x, y, w, h, r) {
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.arcTo(x + w, y, x + w, y + h, r);
+        g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r);
+        g.arcTo(x, y, x + w, y, r);
+        g.closePath();
+    }
+
+    async function cardCanvas(withWord) {
+        var W = 1080;
+        var H = 1350;
+        var cv = document.createElement('canvas');
+        cv.width = W;
+        cv.height = H;
+        var g = cv.getContext('2d');
+        g.fillStyle = '#0d0b0b';
+        g.fillRect(0, 0, W, H);
+        g.strokeStyle = 'rgba(232,60,51,0.45)';
+        g.lineWidth = 6;
+        roundRect(g, 40, 40, W - 80, H - 80, 48);
+        g.stroke();
+
+        g.fillStyle = 'rgba(246,239,230,0.5)';
+        g.font = '400 44px "Season Mix", Georgia, serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('Nokveth Cipher', W / 2, 190);
+
+        var letters = state.word.split('');
+        var imgs = await Promise.all(letters.map(function (l) { return GLYPH[l] ? loadImg(GLYPH[l]) : null; }));
+        imgs = imgs.filter(Boolean);
+        if (imgs.length) {
+            var h = 300;
+            var gap = 34;
+            var widths = imgs.map(function (im) { return im.width * (h / im.height); });
+            var total = widths.reduce(function (a, b) { return a + b; }, 0) + gap * (imgs.length - 1);
+            var k = Math.min(1, (W - 260) / total);
+            var w = widths.map(function (x) { return x * k; });
+            var all = w.reduce(function (a, b) { return a + b; }, 0) + gap * k * (imgs.length - 1);
+            var x = W / 2 - all / 2;
+            var y = withWord ? H / 2 - 190 : H / 2 - h * k / 2;
+            g.filter = 'invert(1)';
+            for (var i = 0; i < imgs.length; i += 1) {
+                g.drawImage(imgs[i], x, y, w[i], h * k);
+                x += w[i] + gap * k;
+            }
+            g.filter = 'none';
+        }
+
+        if (withWord) {
+            g.fillStyle = 'rgba(246,239,230,0.82)';
+            g.font = '400 62px "Noto Kufi Arabic", system-ui, sans-serif';
+            g.fillText(state.word, W / 2, H / 2 + 190);
+        }
+        return cv;
+    }
+
+    function download(cv, name) {
+        try {
+            cv.toBlob(function (blob) {
+                if (!blob) return;
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = name;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(function () {
+                    URL.revokeObjectURL(a.href);
+                    a.parentNode.removeChild(a);
+                }, 4000);
+            }, 'image/png');
+        } catch (e) { /* nothing to save */ }
+    }
+
+    async function saveCard(withWord, btn) {
+        var cv = await cardCanvas(withWord);
+        download(cv, 'nokveth.png');
+        if (btn) {
+            var old = btn.textContent;
+            btn.textContent = 'اتحفظت ✓';
+            setTimeout(function () { btn.textContent = old; }, 1400);
+        }
+    }
+
+    /* ---- طبع الشفرة ---- */
+
+    function printHtml(withWord) {
+        var row = state.word.split('').map(function (letter) {
+            return GLYPH[letter] ? '<img src="' + GLYPH[letter] + '" alt="">' : '';
+        }).join('');
+        return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+            + '<title>Nokveth</title><style>'
+            + '@page{size:A4;margin:18mm}'
+            + 'body{margin:0;font-family:Georgia,serif;color:#111;background:#fff;'
+            + 'display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh}'
+            + '.t{font-size:13px;letter-spacing:3px;color:#777;margin-bottom:26px}'
+            + '.g{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}'
+            + '.g img{height:64px;width:auto;display:block}'
+            + '.w{font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-size:20px;color:#333;margin-top:26px}'
+            + '</style></head><body><div class="t">Nokveth Cipher</div>'
+            + '<div class="g">' + row + '</div>'
+            + (withWord ? '<div class="w">' + state.word + '</div>' : '')
+            + '</body></html>';
+    }
+
+    function printSheet() {
+        if (!state.word) return;
+        openPrint(printHtml(false));
+    }
+
+    function printCard(withWord) {
+        if (!state.word) return;
+        openPrint(printHtml(withWord));
+    }
+
+    function openPrint(html) {
+        var w = window.open('', '_blank');
+        if (!w) return;
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        setTimeout(function () {
+            try { w.focus(); w.print(); } catch (e) { /* the tab stays open to print by hand */ }
+        }, 500);
+    }
+
+    /* ---- الجولة ---- */
+
+    function openTour() {
+        var step = 0;
+        var card = el('div', 'one-tourcard');
+        var counter = el('div', 'one-tourstep');
+        var title = el('div', 'one-tourt');
+        var text = el('p', 'one-tourp');
+        var row = el('div', 'one-tourrow');
+        var next = el('button', 'one-btn one-btn-primary', 'التالي');
+        next.type = 'button';
+        var done = el('button', 'one-btn', 'تمام');
+        done.type = 'button';
+        row.appendChild(next);
+        row.appendChild(done);
+        card.appendChild(counter);
+        card.appendChild(title);
+        card.appendChild(text);
+        card.appendChild(row);
+
+        var v = veil(card);
+        var paint = function () {
+            counter.textContent = (step + 1) + ' / ' + TOUR.length;
+            title.textContent = TOUR[step].t;
+            text.textContent = TOUR[step].p;
+            next.textContent = step === TOUR.length - 1 ? 'من الأول' : 'التالي';
+        };
+        next.addEventListener('click', function () {
+            step = (step + 1) % TOUR.length;
+            paint();
+        });
+        done.addEventListener('click', function () { closeVeil(v); });
+        paint();
     }
 
     /* ---- start ---- */
@@ -543,10 +1068,13 @@
 
     async function start() {
         await whenAppReady();
-        build();
         await readGlyphs();
-        render();
-        field.focus();
+        buildShell();
+        if (Object.keys(GLYPH).length < 20) {
+            readGlyphs().then(function () { fillLearn(); });
+        }
+        document.documentElement.classList.add('one-on');
+        ui.field.focus();
     }
 
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
