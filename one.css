@@ -898,6 +898,15 @@ html.one-on body {
 .one-chalkb.is-scroll,
 .one-play .one-kbhost.is-scroll,
 .one-play .one-chaltext.is-scroll { overflow-y: auto; padding-right: 2px; }
+.one-chalkb.is-scroll .one-kbactions,
+.one-play .one-kbhost.is-scroll .one-kbactions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: #0a0908;
+    padding: 6px 0 2px;
+}
+
 .one-chalkb.is-scroll::-webkit-scrollbar,
 .one-play .one-kbhost.is-scroll::-webkit-scrollbar { width: 4px; }
 .one-chalkb.is-scroll::-webkit-scrollbar-thumb,
