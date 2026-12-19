@@ -10,8 +10,12 @@
 .nk-hint,
 .nk-padlabel,
 .nk-or,
-.nk-learnsub,
-.nk-textout {
+.nk-learnsub {
+    display: none !important;
+}
+
+/* only the long «نص جاهز للنسخ» block goes; the other boxes stay */
+.nk-textout:has(pre.nk-symbols) {
     display: none !important;
 }
 
