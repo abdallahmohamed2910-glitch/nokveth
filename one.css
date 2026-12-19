@@ -703,16 +703,17 @@ html.one-on body {
 .one-chalkb .one-kb { width: 100%; }
 
 .one-wsep {
-    display: inline-block;
-    color: rgba(246, 239, 230, .55);
-    font: 300 29px/1 Aime, Georgia, serif;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     margin: 0 14px;
-    transform: translateY(-2px);
     flex: none;
 }
 
-.one-glyphword .one-wsep { margin: 0 12px; }
-.one-chaltext .one-wsep { font-size: 34px; margin: 0 14px; }
+.one-wsep img { display: block; }
+
+.one-glyphword .one-wsep { margin: 0 10px; }
+.one-chaltext .one-wsep { margin: 0 10px; }
 
 .one-pair { display: inline-flex; align-items: center; flex: none; }
 .one-cardg .one-chalw { display: flex; align-items: center; }
@@ -760,3 +761,5 @@ html.one-on body {
 .one-tourp { overflow-y: auto; min-height: 0; }
 .one-tourrow { margin-top: auto; }
 
+
+.one-key-sep img { height: 22px !important; width: auto !important; }
