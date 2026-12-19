@@ -746,3 +746,17 @@ html.one-on body {
 
 .one-chalkb .one-kbrow { justify-content: center; }
 .one-chalkb .one-key { flex: 0 0 auto; min-width: 34px; }
+
+/* opening screen: four tabs on one line, and the box gets room to breathe */
+.one-panel[data-panel="decode"] .one-box { padding: 13px; }
+
+/* the tour card always fits a phone and its buttons stay reachable */
+.one-tourcard {
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.one-tourp { overflow-y: auto; min-height: 0; }
+.one-tourrow { margin-top: auto; }
+
