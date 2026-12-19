@@ -77,8 +77,24 @@
         row.appendChild(card);
     }
 
+    /* 4. the tour stays, with a short label instead of a sentence */
+    function tidyTour() {
+        var b = $('.nk-tourbtn');
+        if (!b) return;
+        if (b.getAttribute('data-short') === '1') return;
+        var play = b.querySelector('.nk-tourbtnplay');
+        b.textContent = '';
+        if (play) b.appendChild(play);
+        var label = document.createElement('span');
+        label.className = 'nk-tourbtnlabel';
+        label.textContent = 'شرح';
+        b.appendChild(label);
+        b.setAttribute('data-short', '1');
+    }
+
     function run() {
         fixPlaceholders();
+        tidyTour();
         tidyKeySheet();
         groupActions();
     }

@@ -81,3 +81,33 @@
 .nk-body {
     gap: 8px;
 }
+
+/* the tour is a small button in the corner, not a banner */
+.nk-tourhost {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 4px;
+}
+
+.nk-tourbtn {
+    width: auto;
+    min-height: 0;
+    padding: 4px 10px;
+    gap: 6px;
+    border: 1px solid var(--nk-line);
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.nk-tourbtnlabel {
+    font-size: 11px;
+    color: var(--nk-muted, rgba(246, 239, 230, .72));
+}
+
+/* a result box that fits its content */
+.nk-out {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 10px;
+}
