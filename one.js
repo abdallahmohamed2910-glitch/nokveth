@@ -455,7 +455,8 @@
         mode = 'write';
         sayBtn.hidden = false;
         out.hidden = false;
-        paintFromPage(text, 8);
+        if (Object.keys(GLYPH).length >= 20) paintFromGlyphs(text);
+        else paintFromPage(text, 8);
     }
 
     function render() {

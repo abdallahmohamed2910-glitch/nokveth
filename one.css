@@ -121,6 +121,7 @@ html.one-on body {
     min-height: 34px;
     display: flex;
     align-items: center;
+    overflow: hidden;
 }
 
 .one-glyphs {
@@ -137,10 +138,18 @@ html.one-on body {
     align-items: center;
 }
 
+.one-value img {
+    height: 30px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    filter: invert(1) !important;
+    display: inline-block !important;
+}
+
 .one-glyphword img {
-    height: 30px;
-    width: auto;
-    filter: invert(1);
+    height: 30px !important;
+    width: auto !important;
+    filter: invert(1) !important;
 }
 
 .one-arabic {
