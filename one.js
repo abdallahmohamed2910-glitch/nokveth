@@ -1109,6 +1109,8 @@
         ui.codeIn.rows = 2;
         ui.codeIn.placeholder = 'الكود أو اللينك';
         ui.codeIn.spellcheck = false;
+        ui.codeIn.dir = 'ltr';
+        ui.codeIn.style.textAlign = 'left';
         inrow.appendChild(ui.codeIn);
         openPane.appendChild(inrow);
 
