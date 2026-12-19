@@ -242,7 +242,7 @@
         { t: 'تعلم', p: 'كل حرف ورمزه. دوس على أي حرف تسمع صوته. وتحت: الاختيارات، الرموز المتشابهة كل مجموعة لوحدها.' },
         { t: 'تحدي عشوائي', p: 'الموقع يعرض شفرة عشوائية بثلاث صعوبات: سهل كلمة، متوسط كلمتين، صعب جملة. اكتب الكلمة ودوس «تحقق»، ولو وقفت دوس «شوف الحل».' },
         { t: 'تحدي بكود', p: 'اعمل تحدي بكلمة أو جملة، وطلّع كود أو لينك تبعته لصاحبك. أو الصق كود حد وصلك وهو يتفك لوحده.' },
-        { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يطبعها، «الشفرة كاملة» كارت صورة بنطق أو من غيره. والكيبورد المخفي بيفتح الرموز.' }
+        { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة، وتكتب توقيعك وتحفظها، «الشفرة كاملة» كارت صورة بنطق أو من غيره. والكيبورد المخفي بيفتح الرموز.' }
     ];
 
     var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open' };
@@ -378,7 +378,7 @@
             b.type = 'button';
             tools.appendChild(b);
         });
-        ui.printBtn.addEventListener('click', function () { printSheet(); });
+        ui.printBtn.addEventListener('click', function () { openPoster(); });
         ui.cardBtn.addEventListener('click', function () { openCard(); });
         ui.out.appendChild(tools);
         box.appendChild(ui.out);
@@ -1028,9 +1028,12 @@
         var save = el('button', 'one-tool', 'حفظ الصورة');
         save.type = 'button';
         save.addEventListener('click', function () { saveCard(cb.checked, save); });
-        var pr = el('button', 'one-tool', 'طبع');
+        var pr = el('button', 'one-tool', 'توقيع');
         pr.type = 'button';
-        pr.addEventListener('click', function () { printCard(cb.checked); });
+        pr.addEventListener('click', function () {
+            closeVeil(wrap.parentNode);
+            openPoster();
+        });
         var close = el('button', 'one-tool', 'اقفل');
         close.type = 'button';
         close.addEventListener('click', function () { closeVeil(wrap.parentNode); });
@@ -1140,46 +1143,153 @@
         }
     }
 
-    /* ---- طبع الشفرة ---- */
+    /* ---- طبع الشفرة: the old poster card, with a signature ---- */
 
-    function printHtml(withWord) {
-        var row = state.word.split('').map(function (letter) {
-            return GLYPH[letter] ? '<img src="' + GLYPH[letter] + '" alt="">' : '';
-        }).join('');
-        return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
-            + '<title>Nokveth</title><style>'
-            + '@page{size:A4;margin:18mm}'
-            + 'body{margin:0;font-family:Georgia,serif;color:#111;background:#fff;'
-            + 'display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh}'
-            + '.t{font-size:13px;letter-spacing:3px;color:#777;margin-bottom:26px}'
-            + '.g{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}'
-            + '.g img{height:64px;width:auto;display:block}'
-            + '.w{font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-size:20px;color:#333;margin-top:26px}'
-            + '</style></head><body><div class="t">Nokveth Cipher</div>'
-            + '<div class="g">' + row + '</div>'
-            + (withWord ? '<div class="w">' + state.word + '</div>' : '')
-            + '</body></html>';
+    function setPageValue(node, value) {
+        if (!node) return;
+        var proto = node instanceof HTMLTextAreaElement
+            ? HTMLTextAreaElement.prototype
+            : HTMLInputElement.prototype;
+        var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.set) desc.set.call(node, value);
+        else node.value = value;
+        node.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    function printSheet() {
+    async function buildShot(sign) {
+        openTab('أكتب');
+        await wait(220);
+        syncToPage(state.word);
+        await wait(240);
+        var sender = document.querySelector('#nk-sender');
+        if (sender) setPageValue(sender, sign || '');
+        await wait(140);
+        var btn = document.querySelector('[data-tour="shot"]');
+        if (!btn) return '';
+        var before = (document.querySelector('.nk-shotimg') || {}).src || '';
+        btn.click();
+        for (var i = 0; i < 60; i += 1) {
+            await wait(160);
+            var im = document.querySelector('.nk-shotimg');
+            if (im && im.src && im.src !== before) return im.src;
+        }
+        var last = document.querySelector('.nk-shotimg');
+        return last ? last.src : '';
+    }
+
+    /* the old poster carries the glyphs and the signature. The Arabic word goes
+       under the glyphs, in the space the card leaves free. */
+    function composeWord(url) {
+        return new Promise(function (resolve) {
+            if (!state.word) { resolve(url); return; }
+            var im = new Image();
+            im.onload = function () {
+                try {
+                    var c = document.createElement('canvas');
+                    c.width = im.naturalWidth;
+                    c.height = im.naturalHeight;
+                    var g = c.getContext('2d');
+                    g.drawImage(im, 0, 0);
+
+                    var data = g.getImageData(0, 0, c.width, c.height).data;
+                    var lowest = 0;
+                    for (var y = c.height - 1; y > 0 && !lowest; y -= 1) {
+                        for (var x = 0; x < c.width; x += 2) {
+                            var i = (y * c.width + x) * 4;
+                            if (data[i] > 150 && data[i + 1] < 110 && data[i + 2] < 110) { lowest = y; break; }
+                        }
+                    }
+                    var top = lowest ? lowest + 26 : 900;
+                    if (top > 1040) { resolve(url); return; }
+
+                    g.textAlign = 'center';
+                    g.direction = 'rtl';
+                    g.textBaseline = 'top';
+                    g.fillStyle = '#f6efe6';
+                    var font = function (s) {
+                        return s + 'px "Noto Naskh Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif';
+                    };
+                    var size = 40;
+                    var max = c.width - 320;
+                    g.font = font(size);
+                    while (size > 18 && (g.measureText(state.word).width > max || top + size > 1060)) {
+                        size -= 2;
+                        g.font = font(size);
+                    }
+                    if (top + size > 1060) { resolve(url); return; }
+                    g.fillText(state.word, c.width / 2, top);
+                    resolve(c.toDataURL('image/png'));
+                } catch (e) { resolve(url); }
+            };
+            im.onerror = function () { resolve(url); };
+            im.src = url;
+        });
+    }
+
+    function saveDataUrl(url, name) {
+        try {
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = name || 'nokveth.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        } catch (e) { /* the image stays on screen */ }
+    }
+
+    function openPoster() {
         if (!state.word) return;
-        openPrint(printHtml(false));
-    }
+        var wrap = el('div', 'one-posterwrap');
 
-    function printCard(withWord) {
-        if (!state.word) return;
-        openPrint(printHtml(withWord));
-    }
+        var img = document.createElement('img');
+        img.className = 'one-posterimg';
+        img.alt = 'Nokveth';
+        wrap.appendChild(img);
 
-    function openPrint(html) {
-        var w = window.open('', '_blank');
-        if (!w) return;
-        w.document.open();
-        w.document.write(html);
-        w.document.close();
-        setTimeout(function () {
-            try { w.focus(); w.print(); } catch (e) { /* the tab stays open to print by hand */ }
-        }, 500);
+        var sig = document.createElement('input');
+        sig.className = 'one-sig';
+        sig.type = 'text';
+        sig.dir = 'rtl';
+        sig.placeholder = 'توقيعك على الصورة (اختياري)';
+        sig.value = state.sign || '';
+        sig.autocomplete = 'off';
+        wrap.appendChild(sig);
+
+        var row = el('div', 'one-posterrow');
+        var save = el('button', 'one-btn one-btn-primary', 'حفظ الصورة');
+        save.type = 'button';
+        var close = el('button', 'one-btn', 'اقفل');
+        close.type = 'button';
+        row.appendChild(save);
+        row.appendChild(close);
+        wrap.appendChild(row);
+
+        var v = veil(wrap);
+        close.addEventListener('click', function () { closeVeil(v); });
+
+        var busy = false;
+        var again = false;
+        var paint = async function () {
+            if (busy) { again = true; return; }
+            busy = true;
+            var url = await buildShot(sig.value);
+            if (url) img.src = await composeWord(url);
+            busy = false;
+            if (again) { again = false; paint(); }
+        };
+
+        save.addEventListener('click', function () {
+            if (img.src) saveDataUrl(img.src, 'nokveth.png');
+        });
+
+        var timer = null;
+        sig.addEventListener('input', function () {
+            state.sign = sig.value;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(paint, 550);
+        });
+
+        paint();
     }
 
     /* ---- الجولة ---- */

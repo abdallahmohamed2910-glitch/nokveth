@@ -548,3 +548,38 @@ html.one-on body {
     margin-top: 7px;
     word-break: break-all;
 }
+
+/* the poster card with a signature */
+
+.one-posterwrap {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.one-posterimg {
+    width: 100%;
+    display: block;
+    border-radius: 14px;
+    border: 1px solid rgba(232, 60, 51, .25);
+    background: #0a0a0b;
+    min-height: 120px;
+}
+
+.one-sig {
+    border: 1px solid var(--hair);
+    border-radius: 11px;
+    background: #0b0a0a;
+    color: #fdf8f2;
+    font: inherit;
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    text-align: right;
+}
+
+.one-sig:focus { border-color: rgba(232, 60, 51, .5); }
+
+.one-posterrow { display: flex; gap: 8px; justify-content: flex-end; }
