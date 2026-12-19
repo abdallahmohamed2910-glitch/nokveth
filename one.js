@@ -282,7 +282,7 @@
     var TOUR = [
         { tab: 'decode', sel: '.one-in', t: 'اكتب هنا',
           p: 'اكتب أي كلام عربي في الخانة دي. مثال: اكتب «نوكفيث» وتطلع رموزها على طول في السطر اللي تحت.', sym: 'نوكفيث' },
-        { tab: 'decode', sel: '.one-out', t: 'الرموز بتطلع هنا',
+        { tab: 'decode', sel: '.one-out', demo: 'نوكفيث', t: 'الرموز بتطلع هنا',
           p: 'شكل «نوكفيث» بالرموز هو ده، وفاصل «/» بين كل كلمة واللي بعدها. دوس «الترجمة» يرجّعلك الكلمة عربي.', sym: 'نوكفيث' },
         { tab: 'decode', sel: '.one-image', t: 'فك صورة',
           p: 'دوس «صورة» واختار صورة فيها شفرة، الصورة تفضل ظاهرة والكلمة تطلع تحتها.' },
@@ -2121,6 +2121,10 @@
         var place = function () {
             var s = TOUR[step];
             showTab(s.tab);
+            if (s.demo && ui.field) {
+                ui.field.value = s.demo;
+                ui.field.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             var node = target(s);
             counter.textContent = (step + 1) + ' / ' + TOUR.length;
             title.textContent = s.t;
