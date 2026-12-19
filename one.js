@@ -799,23 +799,6 @@
         panel.setAttribute('data-panel', 'random');
         var box = el('div', 'one-box');
 
-        var levels = el('div', 'one-levels');
-        LEVELS.forEach(function (lv) {
-            var b = el('button', 'one-level' + (lv.id === state.level ? ' is-on' : ''), lv.label);
-            b.type = 'button';
-            b.setAttribute('data-level', lv.id);
-            b.addEventListener('click', function () {
-                state.level = lv.id;
-                Array.prototype.forEach.call(levels.children, function (c) {
-                    c.classList.toggle('is-on', c.getAttribute('data-level') === lv.id);
-                });
-                if (ui.dirs) ui.dirs.hidden = lv.id !== 'nokveth';
-                newChallenge();
-            });
-            levels.appendChild(b);
-        });
-        box.appendChild(levels);
-
         var dirs = el('div', 'one-dirs');
         [{ id: 'A', label: 'التحدي حروف' }, { id: 'B', label: 'التحدي رموز' }].forEach(function (d) {
             var b = el('button', 'one-chip' + (state.chalDir === d.id ? ' is-on' : ''), d.label);
@@ -830,9 +813,24 @@
             });
             dirs.appendChild(b);
         });
-        dirs.hidden = state.level !== 'nokveth';
         box.appendChild(dirs);
         ui.dirs = dirs;
+
+        var levels = el('div', 'one-levels');
+        LEVELS.forEach(function (lv) {
+            var b = el('button', 'one-level' + (lv.id === state.level ? ' is-on' : ''), lv.label);
+            b.type = 'button';
+            b.setAttribute('data-level', lv.id);
+            b.addEventListener('click', function () {
+                state.level = lv.id;
+                Array.prototype.forEach.call(levels.children, function (c) {
+                    c.classList.toggle('is-on', c.getAttribute('data-level') === lv.id);
+                });
+                newChallenge();
+            });
+            levels.appendChild(b);
+        });
+        box.appendChild(levels);
 
         var chal = el('div', 'one-chal');
 
@@ -960,28 +958,28 @@
         }
         if (ui.chalAch) ui.chalAch.hidden = true;
         var long = lv.id === 'nokveth';
-        var dir = long ? (state.chalDir || 'A') : 'A';
+        var dir = state.chalDir || 'A';
         state.chalDirNow = dir;
         var pool = lv.pool.filter(function (w) { return w !== state.chalWord; });
         state.chalWord = pool[Math.floor(Math.random() * pool.length)];
         ui.chalGlyphs.textContent = '';
         glyphGroups(ui.chalGlyphs, state.chalWord);
         if (ui.chalText) {
-            ui.chalText.hidden = !(long && dir === 'B');
-            ui.chalText.textContent = long && dir === 'B' ? state.chalWord : '';
+            ui.chalText.hidden = dir !== 'B';
+            ui.chalText.textContent = dir === 'B' ? state.chalWord : '';
         }
-        ui.chalGlyphs.hidden = long && dir === 'B';
-        ui.chalIn.hidden = long && dir === 'B';
+        ui.chalGlyphs.hidden = dir === 'B';
+        ui.chalIn.hidden = dir === 'B';
         ui.chalIn.value = '';
         state.chalLetters = '';
         if (ui.chalStrip) {
-            ui.chalStrip.hidden = !(long && dir === 'B');
+            ui.chalStrip.hidden = dir !== 'B';
             ui.chalStrip.textContent = '';
         }
         if (ui.chalKb) {
             ui.chalKb.textContent = '';
-            ui.chalKb.hidden = !(long && dir === 'B');
-            if (long && dir === 'B') {
+            ui.chalKb.hidden = dir !== 'B';
+            if (dir === 'B') {
                 ui.chalKb.appendChild(playKeypad('sym', function (letter) {
                     state.chalLetters += letter;
                     paintStrip(ui.chalStrip, state.chalLetters);
