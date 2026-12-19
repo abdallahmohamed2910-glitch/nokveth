@@ -1723,7 +1723,8 @@
             }
             g.fillText(word, W / 2, 960);
 
-            if (answer) {
+            var sameAsWord = normalize(answer || '').replace(/\s+/g, '') === normalize(word || '').replace(/\s+/g, '');
+            if (answer && !sameAsWord) {
                 var arabicAnswer = /[\u0600-\u06FF]/.test(answer);
                 g.fillStyle = 'rgba(246, 239, 230, 0.6)';
                 g.direction = arabicAnswer ? 'rtl' : 'ltr';
