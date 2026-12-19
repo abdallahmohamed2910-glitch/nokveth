@@ -928,6 +928,88 @@
         } else { done(); }
     }
 
+    function parseChallenge(text) {
+        var t = String(text || '').trim();
+        if (!t) return null;
+        var hash = t.match(/#t=([^\s&]+)/);
+        if (hash) {
+            var payload = hash[1];
+            try {
+                var un = unb64url(payload);
+                t = /^NK[12]\|/.test(un) ? un : decodeURIComponent(payload);
+            } catch (e) {
+                try { t = decodeURIComponent(payload); } catch (e2) { t = payload; }
+            }
+        }
+        var parts = t.split('|');
+        if (parts.length < 4) return null;
+        var head = parts[0].trim().toUpperCase();
+        if (head !== 'NK2' && head !== 'NK1') return null;
+        var dir = head === 'NK1' ? 'A' : (parts[1].trim().toUpperCase() === 'B' ? 'B' : 'A');
+        var minutes = Number(head === 'NK1' ? parts[1] : parts[2]);
+        var content = (head === 'NK1' ? parts.slice(3).join('|') : parts.slice(4).join('|')).trim();
+        if (!content) return null;
+        var arabic = dir === 'B' ? normalize(content) : decode(content);
+        if (!arabic) return null;
+        return {
+            dir: dir,
+            minutes: Math.max(1, Math.min(60, Math.round(minutes) || 2)),
+            arabic: arabic,
+            symbols: dir === 'B' ? encodeSymbols(arabic) : content
+        };
+    }
+
+    function normSym(s) {
+        return String(s || '')
+            .replace(/[ıiI|1l]/g, 'i')
+            .replace(/·/g, '.')
+            .replace(/\s+/g, '');
+    }
+
+    function keypad(input, after) {
+        var kb = el('div', 'one-kb one-playkb');
+        kb.dir = 'ltr';
+        ROWS.forEach(function (row) {
+            var line = el('div', 'one-kbrow');
+            row.forEach(function (letter) {
+                var b = el('button', 'one-key');
+                b.type = 'button';
+                b.setAttribute('aria-label', 'رمز ' + letter);
+                var img = glyphImg(letter, false);
+                if (img) b.appendChild(img); else b.textContent = letter;
+                b.addEventListener('click', function () {
+                    input.value += letter;
+                    after();
+                });
+                line.appendChild(b);
+            });
+            kb.appendChild(line);
+        });
+        var del = el('button', 'one-key one-key-del', '⌫');
+        del.type = 'button';
+        del.addEventListener('click', function () {
+            input.value = input.value.slice(0, -1);
+            after();
+        });
+        kb.lastChild.appendChild(del);
+        var bottom = el('div', 'one-kbrow one-kbbottom');
+        var sp = el('button', 'one-key one-key-space', 'مسافة');
+        sp.type = 'button';
+        sp.addEventListener('click', function () {
+            input.value += ' ';
+            after();
+        });
+        bottom.appendChild(sp);
+        kb.appendChild(bottom);
+        return kb;
+    }
+
+    function clock(sec) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
     function buildCode() {
         var panel = el('section', 'one-panel');
         panel.setAttribute('data-panel', 'code');
@@ -1019,7 +1101,7 @@
             ui.makeOut.hidden = false;
         });
 
-        /* ---- open someone else's challenge ---- */
+        /* ---- open someone else's challenge and play it ---- */
         var openPane = el('div', 'one-pane');
         var inrow = el('div', 'one-inrow');
         ui.codeIn = document.createElement('textarea');
@@ -1027,48 +1109,142 @@
         ui.codeIn.rows = 2;
         ui.codeIn.placeholder = 'الكود أو اللينك';
         ui.codeIn.spellcheck = false;
-        ui.codeIn.addEventListener('input', function () {
-            var text = ui.codeIn.value.trim();
-            var arabic = text ? readChallenge(text) : '';
-            if (arabic) { showCodeArabic(arabic); syncToPage(arabic); }
-            else { ui.codeOut.hidden = true; ui.codeValue.textContent = ''; ui.codeWord = ''; }
-        });
         inrow.appendChild(ui.codeIn);
         openPane.appendChild(inrow);
 
-        ui.codeOut = el('div', 'one-out');
-        ui.codeOut.hidden = true;
-        ui.codeValue = el('div', 'one-value');
-        ui.codeOut.appendChild(ui.codeValue);
-        var tools = el('div', 'one-tools');
-        var codeTrans = el('button', 'one-tool', 'الترجمة');
-        codeTrans.type = 'button';
-        codeTrans.hidden = true;
-        codeTrans.addEventListener('click', function () {
-            if (!ui.codeAnswer) return;
-            ui.codeShown = !ui.codeShown;
-            ui.codeAnswer.hidden = !ui.codeShown;
-            codeTrans.classList.toggle('is-on', ui.codeShown);
+        var openBtn = el('button', 'one-btn one-btn-primary one-makego', 'افتح التحدي');
+        openBtn.type = 'button';
+        openPane.appendChild(openBtn);
+
+        var play = el('div', 'one-play');
+        play.hidden = true;
+        openPane.appendChild(play);
+
+        var challenge = el('div', 'one-chaltext');
+        play.appendChild(challenge);
+        var timerEl = el('div', 'one-timer', '00:00');
+        play.appendChild(timerEl);
+        var answer = document.createElement('input');
+        answer.className = 'one-chalin';
+        answer.type = 'text';
+        answer.placeholder = 'إجابتك';
+        answer.autocomplete = 'off';
+        answer.spellcheck = false;
+        play.appendChild(answer);
+        var kbHost = el('div', 'one-kbhost');
+        play.appendChild(kbHost);
+        var checkBtn = el('button', 'one-btn one-btn-primary one-makego', 'تحقق');
+        checkBtn.type = 'button';
+        play.appendChild(checkBtn);
+        var verdict = el('div', 'one-verdict');
+        play.appendChild(verdict);
+        var achBtn = el('button', 'one-btn one-makego', 'صورة الإنجاز');
+        achBtn.type = 'button';
+        achBtn.hidden = true;
+        play.appendChild(achBtn);
+
+        var playState = null;
+        var ticker = null;
+
+        var stopTimer = function () {
+            if (ticker) { clearInterval(ticker); ticker = null; }
+        };
+
+        var finish = function (ok, why, given) {
+            if (!playState || playState.done) return;
+            playState.given = given || '';
+            playState.done = true;
+            stopTimer();
+            answer.disabled = true;
+            if (ok) {
+                playState.seconds = Math.max(1, playState.total - Math.max(0, Math.round((playState.deadline - Date.now()) / 1000)));
+                verdict.className = 'one-verdict ok';
+                verdict.textContent = '✓ صح — حليتها في ' + clock(playState.seconds);
+                achBtn.hidden = false;
+            } else {
+                verdict.className = 'one-verdict no';
+                verdict.textContent = (why === 'time' ? 'خلص الوقت — ' : '✗ مش صح — ')
+                    + (playState.data.dir === 'B' ? 'الشفرة كانت ' : 'الكلمة كانت ')
+                    + '«' + playState.data.arabic + '»';
+            }
+        };
+
+        var tick = function () {
+            if (!playState) return;
+            var left = Math.max(0, Math.round((playState.deadline - Date.now()) / 1000));
+            timerEl.textContent = clock(left);
+            timerEl.classList.toggle('is-over', left === 0);
+            if (left === 0) finish(false, 'time');
+        };
+
+        var startPlay = function (data) {
+            stopTimer();
+            play.hidden = false;
+            playState = { data: data, total: data.minutes * 60, done: false, deadline: Date.now() + data.minutes * 60000 };
+            challenge.textContent = '';
+            verdict.className = 'one-verdict';
+            verdict.textContent = '';
+            achBtn.hidden = true;
+            answer.disabled = false;
+            answer.value = '';
+            kbHost.textContent = '';
+            if (data.dir === 'B') {
+                challenge.textContent = data.arabic;
+                kbHost.appendChild(keypad(answer, function () { answer.focus(); }));
+            } else {
+                words(data.arabic).forEach(function (w, wi) {
+                    if (wi) challenge.appendChild(el('span', 'one-gap'));
+                    var group = el('span', 'one-chalw');
+                    w.split('').forEach(function (ch) {
+                        var img = glyphImg(ch, false);
+                        if (img) group.appendChild(img);
+                    });
+                    challenge.appendChild(group);
+                });
+            }
+            timerEl.textContent = clock(playState.total);
+            timerEl.classList.remove('is-over');
+            ticker = setInterval(tick, 250);
+            if (data.dir !== 'B') answer.focus();
+        };
+
+        openBtn.addEventListener('click', function () {
+            var data = parseChallenge(ui.codeIn.value);
+            if (!data) {
+                play.hidden = false;
+                challenge.textContent = 'التحدي ده مش مقروء. اتأكد إنك لزقت السطر كله زي ما هو.';
+                timerEl.textContent = '';
+                verdict.className = 'one-verdict';
+                verdict.textContent = '';
+                achBtn.hidden = true;
+                answer.disabled = true;
+                kbHost.textContent = '';
+                stopTimer();
+                playState = null;
+                return;
+            }
+            startPlay(data);
         });
-        ui.codeTrans = codeTrans;
-        tools.appendChild(codeTrans);
-        var copyBtn = el('button', 'one-tool', 'نسخ');
-        copyBtn.type = 'button';
-        copyBtn.addEventListener('click', function () {
-            if (ui.codeWord) copyText(ui.codeWord, copyBtn);
+
+        checkBtn.addEventListener('click', function () {
+            if (!playState || playState.done) return;
+            var given = answer.value || '';
+            if (!given.trim()) return;
+            var ok = playState.data.dir === 'B'
+                ? normSym(encodeSymbols(given)) === normSym(playState.data.symbols)
+                : normalize(given).replace(/\s+/g, '') === playState.data.arabic.replace(/\s+/g, '');
+            finish(ok, ok ? '' : 'wrong', given);
         });
-        var sayBtn = el('button', 'one-tool', 'نطق');
-        sayBtn.type = 'button';
-        sayBtn.addEventListener('click', function () {
-            if (!ui.codeWord) return;
-            syncToPage(ui.codeWord);
-            var say = document.querySelector('.nk-out .nk-sayall') || document.querySelector('.nk-sayall');
-            if (say) say.click();
+
+        answer.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); checkBtn.click(); }
         });
-        tools.appendChild(copyBtn);
-        tools.appendChild(sayBtn);
-        ui.codeOut.appendChild(tools);
-        openPane.appendChild(ui.codeOut);
+
+        achBtn.addEventListener('click', function () {
+            if (!playState || playState.seconds == null) return;
+            openAchievement(playState);
+        });
+
         box.appendChild(openPane);
 
         var paint = function () {
@@ -1081,21 +1257,57 @@
         mkBtn.addEventListener('click', function () { state.codeMode = 'make'; paint(); });
         opBtn.addEventListener('click', function () { state.codeMode = 'open'; paint(); });
         ui.setCodeMode = function (mode) { state.codeMode = mode; paint(); };
+        ui.startPlay = startPlay;
         paint();
 
         panel.appendChild(box);
         return panel;
     }
 
-    function showCodeArabic(text) {
-        ui.codeWord = text;
-        ui.codeShown = false;
-        ui.codeValue.textContent = '';
-        ui.codeAnswer = el('div', 'one-arabic', text);
-        ui.codeAnswer.hidden = true;
-        ui.codeValue.appendChild(ui.codeAnswer);
-        if (ui.codeTrans) { ui.codeTrans.hidden = false; ui.codeTrans.classList.remove('is-on'); }
-        ui.codeOut.hidden = false;
+    function openAchievement(play) {
+        var wrap = el('div', 'one-posterwrap');
+        var img = document.createElement('img');
+        img.className = 'one-posterimg';
+        img.alt = 'Nokveth';
+        wrap.appendChild(img);
+
+        var name = document.createElement('input');
+        name.className = 'one-sig';
+        name.type = 'text';
+        name.dir = 'rtl';
+        name.placeholder = 'اسمك على الصورة (اختياري)';
+        name.value = state.sign || '';
+        wrap.appendChild(name);
+
+        var row = el('div', 'one-posterrow');
+        var save = el('button', 'one-btn one-btn-primary', 'حفظ الصورة');
+        save.type = 'button';
+        var close = el('button', 'one-btn', 'اقفل');
+        close.type = 'button';
+        row.appendChild(save);
+        row.appendChild(close);
+        wrap.appendChild(row);
+
+        var v = veil(wrap);
+        close.addEventListener('click', function () { closeVeil(v); });
+
+        var paint = function () {
+            achieveCanvas(play.data.arabic, play.given, play.seconds, name.value.trim()).then(function (url) {
+                img.src = url;
+            });
+        };
+
+        save.addEventListener('click', function () {
+            if (img.src) saveDataUrl(img.src, 'nokveth.png');
+        });
+
+        var timer = null;
+        name.addEventListener('input', function () {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(paint, 450);
+        });
+
+        paint();
     }
 
     /* ---- الشفرة كاملة: the card ---- */
@@ -1259,77 +1471,258 @@
         }
     }
 
-    /* ---- طبع الشفرة: the old poster card, with a signature ---- */
+    /* ---- طبع الشفرة: the poster card ---- */
 
-    function setPageValue(node, value) {
-        if (!node) return;
-        var proto = node instanceof HTMLTextAreaElement
-            ? HTMLTextAreaElement.prototype
-            : HTMLInputElement.prototype;
-        var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-        if (desc && desc.set) desc.set.call(node, value);
-        else node.value = value;
-        node.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    var GLYPH_IMG = {};
 
-    async function buildShot(sign) {
-        openTab('أكتب');
-        await wait(220);
-        syncToPage(state.word);
-        await wait(240);
-        var sender = document.querySelector('#nk-sender');
-        if (sender) setPageValue(sender, sign || '');
-        await wait(140);
-        var btn = document.querySelector('[data-tour="shot"]');
-        if (!btn) return '';
-        var before = (document.querySelector('.nk-shotimg') || {}).src || '';
-        btn.click();
-        for (var i = 0; i < 90; i += 1) {
-            await wait(160);
-            var im = document.querySelector('.nk-shotimg');
-            var idle = !btn.disabled && btn.textContent.trim() !== 'بجهز الصورة…';
-            if (im && im.src && im.src !== before) return im.src;
-            if (im && im.src && idle && i > 6) return im.src;
-        }
-        var last = document.querySelector('.nk-shotimg');
-        return last ? last.src : '';
-    }
-
-    /* the poster comes from the page itself: glyphs, frame, signature. When the
-       translation is asked for, the word is written in the empty space the card
-       leaves under the signature. */
-    function composeWord(url, withWord) {
+    function loadGlyph(letter) {
+        if (GLYPH_IMG[letter]) return Promise.resolve(GLYPH_IMG[letter]);
         return new Promise(function (resolve) {
-            if (!state.word || !withWord) { resolve(url); return; }
+            var src = GLYPH[letter];
+            if (!src) { resolve(null); return; }
             var im = new Image();
             im.onload = function () {
-                try {
-                    var c = document.createElement('canvas');
-                    c.width = im.naturalWidth;
-                    c.height = im.naturalHeight;
-                    var g = c.getContext('2d');
-                    g.drawImage(im, 0, 0);
-
-                    g.textAlign = 'center';
-                    g.direction = 'rtl';
-                    g.textBaseline = 'middle';
-                    g.fillStyle = '#f6efe6';
-                    var font = function (s) {
-                        return s + 'px "Noto Naskh Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif';
-                    };
-                    var size = 44;
-                    var max = c.width - 320;
-                    g.font = font(size);
-                    while (size > 20 && g.measureText(state.word).width > max) {
-                        size -= 2;
-                        g.font = font(size);
-                    }
-                    g.fillText(state.word, c.width / 2, 1245);
-                    resolve(c.toDataURL('image/png'));
-                } catch (e) { resolve(url); }
+                var c = document.createElement('canvas');
+                c.width = im.naturalWidth;
+                c.height = im.naturalHeight;
+                var g = c.getContext('2d');
+                g.drawImage(im, 0, 0);
+                g.globalCompositeOperation = 'source-in';
+                g.fillStyle = '#e8402f';
+                g.fillRect(0, 0, c.width, c.height);
+                GLYPH_IMG[letter] = c;
+                resolve(c);
             };
-            im.onerror = function () { resolve(url); };
-            im.src = url;
+            im.onerror = function () { resolve(null); };
+            im.src = src;
+        });
+    }
+
+    function ratioOf(letter) {
+        var c = GLYPH_IMG[letter];
+        if (!c || !c.height) return 0.72;
+        return c.width / c.height;
+    }
+
+    function layoutGlyphs(list, maxW, size, gapRatio, sepRatio) {
+        var gap = size * gapRatio;
+        var sep = size * sepRatio;
+        var lines = [];
+        var line = [];
+        var width = 0;
+        list.forEach(function (word) {
+            var pieces = [];
+            word.split('').forEach(function (ch, i) {
+                if (i) pieces.push({ gap: true, w: gap });
+                pieces.push({ ch: ch, w: size * ratioOf(ch) });
+            });
+            var wordW = pieces.reduce(function (a, p) { return a + p.w; }, 0);
+            var need = (line.length ? sep : 0) + wordW;
+            if (line.length && width + need > maxW) {
+                lines.push({ items: line, w: width });
+                line = [];
+                width = 0;
+            }
+            if (line.length) {
+                line.push({ gap: true, w: sep });
+                width += sep;
+            }
+            pieces.forEach(function (p) { line.push(p); width += p.w; });
+        });
+        if (line.length) lines.push({ items: line, w: width });
+        return lines;
+    }
+
+    function posterFrame(g, w, h) {
+        g.fillStyle = '#0a0a0b';
+        g.fillRect(0, 0, w, h);
+        var glow = g.createRadialGradient(w / 2, h * 0.45, 30, w / 2, h * 0.45, w * 0.8);
+        glow.addColorStop(0, 'rgba(224, 52, 47, 0.17)');
+        glow.addColorStop(1, 'rgba(224, 52, 47, 0)');
+        g.fillStyle = glow;
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = 'rgba(224, 52, 47, 0.55)';
+        g.lineWidth = 3;
+        g.strokeRect(36, 36, w - 72, h - 72);
+        g.strokeStyle = 'rgba(246, 239, 230, 0.12)';
+        g.lineWidth = 1;
+        g.strokeRect(52, 52, w - 104, h - 104);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#f6efe6';
+        g.font = '600 58px Aime, Georgia, serif';
+        try { g.letterSpacing = '14px'; } catch (e) { /* older engines */ }
+        g.fillText('NOKVETH', w / 2, 168);
+        try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
+        g.fillStyle = '#e8402f';
+        g.fillRect(w / 2 - 62, 218, 124, 4);
+    }
+
+    function naskh(size) {
+        return size + 'px "Noto Naskh Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif';
+    }
+
+    /* the card: symbols, then the translation when asked for, then the signature */
+    function posterCanvas(word, sign, withWord) {
+        var W = 1080;
+        var H = 1350;
+        var list = words(word);
+        var letters = [];
+        list.forEach(function (w) { w.split('').forEach(function (c) { if (letters.indexOf(c) < 0) letters.push(c); }); });
+
+        return Promise.all(letters.map(loadGlyph)).then(function () {
+            var c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            var g = c.getContext('2d');
+            posterFrame(g, W, H);
+
+            var top = 300;
+            var bottom = H - 150;
+            if (sign) bottom -= 96;
+            if (withWord) bottom -= 96;
+            var maxW = W - 208;
+
+            var size = 130;
+            var lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+            while (size > 24 && (lines.length * size * 1.34 > bottom - top || lines.some(function (l) { return l.w > maxW; }))) {
+                size -= 4;
+                lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+            }
+
+            var blockH = lines.length * size * 1.34;
+            var y = top + Math.max(0, (bottom - top - blockH) / 2) + size * 0.67;
+            lines.forEach(function (line) {
+                var x = W / 2 + line.w / 2;
+                line.items.forEach(function (item) {
+                    x -= item.w;
+                    if (!item.gap) {
+                        var img = GLYPH_IMG[item.ch];
+                        if (img) {
+                            var h = size;
+                            var w = h * (img.width / img.height);
+                            g.drawImage(img, x, y - h / 2, w, h);
+                        }
+                    }
+                });
+                y += size * 1.34;
+            });
+
+            if (withWord) {
+                g.textAlign = 'center';
+                g.direction = 'rtl';
+                g.fillStyle = '#f6efe6';
+                var ws = 46;
+                g.font = naskh(ws);
+                while (ws > 20 && g.measureText(word).width > W - 320) {
+                    ws -= 2;
+                    g.font = naskh(ws);
+                }
+                g.fillText(word, W / 2, bottom + 46);
+            }
+
+            if (sign) {
+                var ruleY = withWord ? bottom + 96 : bottom + 44;
+                g.fillStyle = 'rgba(246, 239, 230, 0.18)';
+                g.fillRect(W / 2 - 150, ruleY, 300, 1);
+                g.textAlign = 'center';
+                g.direction = 'rtl';
+                g.fillStyle = '#f6efe6';
+                g.font = naskh(44);
+                g.fillText(sign, W / 2, ruleY + 58);
+            }
+
+            return c.toDataURL('image/png');
+        });
+    }
+
+    /* the achievement card: solved, in how long, with the word and the answer */
+    function achieveCanvas(word, answer, seconds, name) {
+        var W = 1080;
+        var H = 1350;
+        var list = words(word);
+        var letters = [];
+        list.forEach(function (w) { w.split('').forEach(function (c) { if (letters.indexOf(c) < 0) letters.push(c); }); });
+
+        return Promise.all(letters.map(loadGlyph)).then(function () {
+            var c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            var g = c.getContext('2d');
+            posterFrame(g, W, H);
+
+            g.textAlign = 'center';
+            g.direction = 'rtl';
+            g.fillStyle = 'rgba(246, 239, 230, 0.72)';
+            g.font = naskh(34);
+            g.fillText('تم حل التحدي', W / 2, 292);
+
+            var mins = Math.floor(seconds / 60);
+            var secs = seconds % 60;
+            var clock = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+            g.fillStyle = '#f6efe6';
+            g.font = '600 96px Aime, Georgia, serif';
+            try { g.letterSpacing = '6px'; } catch (e) { /* older engines */ }
+            g.fillText(clock, W / 2, 392);
+            try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
+
+            var size = 108;
+            var maxW = W - 260;
+            var lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+            while (size > 24 && lines.length * size * 1.34 > 380) {
+                size -= 4;
+                lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
+            }
+            var blockH = lines.length * size * 1.34;
+            var y = 500 + Math.max(0, (380 - blockH) / 2) + size * 0.67;
+            lines.forEach(function (line) {
+                var x = W / 2 + line.w / 2;
+                line.items.forEach(function (item) {
+                    x -= item.w;
+                    if (!item.gap) {
+                        var img = GLYPH_IMG[item.ch];
+                        if (img) {
+                            var h = size;
+                            var w = h * (img.width / img.height);
+                            g.drawImage(img, x, y - h / 2, w, h);
+                        }
+                    }
+                });
+                y += size * 1.34;
+            });
+
+            g.direction = 'rtl';
+            g.textAlign = 'center';
+            g.fillStyle = '#f6efe6';
+            var ws = 44;
+            g.font = naskh(ws);
+            while (ws > 20 && g.measureText(word).width > W - 320) {
+                ws -= 2;
+                g.font = naskh(ws);
+            }
+            g.fillText(word, W / 2, 960);
+
+            if (answer) {
+                var arabicAnswer = /[\u0600-\u06FF]/.test(answer);
+                g.fillStyle = 'rgba(246, 239, 230, 0.6)';
+                g.direction = arabicAnswer ? 'rtl' : 'ltr';
+                g.font = arabicAnswer ? naskh(30) : '26px ui-monospace, Menlo, monospace';
+                var as = arabicAnswer ? 30 : 26;
+                while (as > 14 && g.measureText(answer).width > W - 260) {
+                    as -= 2;
+                    g.font = arabicAnswer ? naskh(as) : as + 'px ui-monospace, Menlo, monospace';
+                }
+                g.fillText(answer, W / 2, 1016);
+                g.direction = 'rtl';
+            }
+
+            g.fillStyle = 'rgba(246, 239, 230, 0.18)';
+            g.fillRect(W / 2 - 150, 1090, 300, 1);
+            g.fillStyle = '#f6efe6';
+            g.font = naskh(40);
+            g.fillText(name || '', W / 2, 1150);
+
+            return c.toDataURL('image/png');
         });
     }
 
@@ -1377,15 +1770,10 @@
         var v = veil(wrap);
         close.addEventListener('click', function () { closeVeil(v); });
 
-        var busy = false;
-        var again = false;
-        var paint = async function () {
-            if (busy) { again = true; return; }
-            busy = true;
-            var url = await buildShot(sig.value);
-            if (url) img.src = await composeWord(url, state.showTrans);
-            busy = false;
-            if (again) { again = false; paint(); }
+        var paint = function () {
+            posterCanvas(state.word, sig.value.trim(), state.showTrans).then(function (url) {
+                img.src = url;
+            });
         };
 
         trans.addEventListener('click', function () {
@@ -1402,7 +1790,7 @@
         sig.addEventListener('input', function () {
             state.sign = sig.value;
             if (timer) clearTimeout(timer);
-            timer = setTimeout(paint, 550);
+            timer = setTimeout(paint, 450);
         });
 
         paint();
@@ -1463,13 +1851,11 @@
         document.documentElement.classList.add('one-on');
         var hash = location.hash || '';
         if (hash.indexOf('#t=') === 0) {
-            var incoming = '';
-            try { incoming = decodeURIComponent(hash.slice(3)); } catch (e) { incoming = hash.slice(3); }
             showTab('code');
             if (ui.setCodeMode) ui.setCodeMode('open');
-            ui.codeIn.value = incoming;
-            var arabic = readChallenge(incoming);
-            if (arabic) { showCodeArabic(arabic); syncToPage(arabic); }
+            ui.codeIn.value = location.href;
+            var data = parseChallenge(location.href);
+            if (data && ui.startPlay) ui.startPlay(data);
             return;
         }
         ui.field.focus();

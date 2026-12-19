@@ -631,3 +631,40 @@ html.one-on body {
     text-align: center;
     outline: none;
 }
+
+/* the play screen of a challenge */
+
+.one-play { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+
+.one-chaltext {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 54px;
+    padding: 10px 0;
+    font-size: 20px;
+    color: #fdf8f2;
+    text-align: center;
+}
+
+.one-chaltext .one-chalw { gap: 8px; }
+
+.one-chaltext img { height: 38px !important; width: auto !important; filter: invert(1) !important; display: block; }
+
+.one-timer {
+    text-align: center;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: rgba(246, 239, 230, .82);
+    direction: ltr;
+}
+
+.one-timer.is-over { color: #e8564f; }
+
+.one-verdict { min-height: 22px; text-align: center; font-size: 14px; line-height: 1.6; }
+.one-verdict.ok { color: #6ee7a8; }
+.one-verdict.no { color: #e8564f; }
+
+.one-playkb { margin-top: 4px; }
