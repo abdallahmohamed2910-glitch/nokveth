@@ -275,14 +275,14 @@
         });
     }
 
-    /* how the symbol is said: «اه» for the shape, «نو» for each dot above, «را» for each dot below */
-    function sayText(letter) {
-        var d = DOTS[letter] || [0, 0];
-        var out = 'اه';
-        for (var i = 0; i < d[0]; i += 1) out += ' نو';
-        for (var j = 0; j < d[1]; j += 1) out += ' را';
-        return out;
-    }
+    /* how each letter is said: «اه» then the letter's own sound in Arabic letters */
+    var SAY = {
+        'ا': 'اه', 'ب': 'اه با', 'ت': 'اه تا', 'ث': 'اه ثا', 'ج': 'اه جا', 'ح': 'اه حا',
+        'خ': 'اه خا', 'د': 'اه دا', 'ذ': 'اه ذا', 'ر': 'اه را', 'ز': 'اه زا', 'س': 'اه سا',
+        'ش': 'اه شا', 'ص': 'اه صا', 'ض': 'اه ضا', 'ط': 'اه تا', 'ظ': 'اه ظا', 'ع': 'اه عا',
+        'غ': 'اه غا', 'ف': 'اه فا', 'ق': 'اه قا', 'ك': 'اه كا', 'ل': 'اه لا', 'م': 'اه ما',
+        'ن': 'اه نو', 'ه': 'اه ها', 'و': 'اه وا', 'ي': 'اه يا'
+    };
 
     /* how the symbol itself is said: where its dots sit around the shape */
     function dotsText(letter) {
@@ -382,7 +382,7 @@
                         y += ls + 4;
                         g.fillStyle = 'rgba(246, 239, 230, .45)';
                         g.font = naskh(19);
-                        g.fillText(sayText(letter), cx, y + ps / 2);
+                        g.fillText(SAY[letter] || '', cx, y + ps / 2);
                     }
                     g.direction = 'ltr';
                 });
