@@ -105,6 +105,10 @@ html.one-on body {
     font-size: 10.5px;
 }
 
+.one-out[hidden] {
+    display: none;
+}
+
 .one-out {
     border-top: 1px solid rgba(246, 239, 230, .1);
     padding-top: 10px;

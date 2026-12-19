@@ -165,19 +165,24 @@
     }
 
     async function readGlyphs() {
-        openTab('المفتاح');
-        await wait(320);
-        var cells = document.querySelectorAll('.nk-cell');
-        Array.prototype.forEach.call(cells, function (cell) {
-            var letter = cell.querySelector('.nk-cellletter');
-            var img = cell.querySelector('img.nk-glyph');
-            if (letter && img && img.src) {
-                var key = letter.textContent.trim();
-                if (key.length === 1) GLYPH[key] = img.src;
+        for (var attempt = 0; attempt < 3; attempt += 1) {
+            openTab('المفتاح');
+            for (var i = 0; i < 12; i += 1) {
+                await wait(120);
+                if (document.querySelector('.nk-cell img.nk-glyph')) break;
             }
-        });
+            Array.prototype.forEach.call(document.querySelectorAll('.nk-cell'), function (cell) {
+                var letter = cell.querySelector('.nk-cellletter');
+                var img = cell.querySelector('img.nk-glyph');
+                if (letter && img && img.src) {
+                    var key = letter.textContent.trim();
+                    if (key.length === 1) GLYPH[key] = img.src;
+                }
+            });
+            if (Object.keys(GLYPH).length >= 20) break;
+        }
         openTab('أكتب');
-        await wait(200);
+        await wait(220);
     }
 
     /* ---- the page ---- */
@@ -288,7 +293,15 @@
             kbHost.hidden = !open;
             kbToggle.textContent = open ? '⌨ اقفل الكيبورد' : '⌨ الكيبورد';
             kbToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            if (open && !kbHost.childElementCount) kbHost.appendChild(buildKeyboard());
+            if (open && !kbHost.childElementCount) {
+                kbHost.appendChild(buildKeyboard());
+                if (Object.keys(GLYPH).length < 20) {
+                    readGlyphs().then(function () {
+                        kbHost.textContent = '';
+                        kbHost.appendChild(buildKeyboard());
+                    });
+                }
+            }
         });
 
         document.documentElement.classList.add('one-on');
@@ -404,7 +417,7 @@
         out.hidden = false;
     }
 
-    function showSymbols(text) {
+    function paintFromGlyphs(text) {
         var glyphs = el('div', 'one-glyphs');
         words(text).forEach(function (word) {
             var line = el('div', 'one-glyphword');
@@ -421,10 +434,28 @@
         });
         value.textContent = '';
         value.appendChild(glyphs);
+    }
+
+    /* the page renders the symbols itself; use its own output when it is there */
+    function paintFromPage(text, tries) {
+        var word = document.querySelector('.nk-out .nk-word');
+        if (word && word.querySelectorAll('img').length) {
+            var copy = word.cloneNode(true);
+            copy.className = 'one-glyphs';
+            value.textContent = '';
+            value.appendChild(copy);
+            return;
+        }
+        if (tries > 0) { setTimeout(function () { paintFromPage(text, tries - 1); }, 40); return; }
+        paintFromGlyphs(text);
+    }
+
+    function showSymbols(text) {
         copyText = encodeDigits(text);
         mode = 'write';
         sayBtn.hidden = false;
         out.hidden = false;
+        paintFromPage(text, 8);
     }
 
     function render() {
