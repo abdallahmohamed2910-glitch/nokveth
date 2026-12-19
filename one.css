@@ -670,3 +670,49 @@ html.one-on body {
 .one-playkb { margin-top: 4px; }
 
 .one-hintline { text-align: center; font-size: 12.5px; color: rgba(246, 239, 230, .62); }
+
+.one-answerstrip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    direction: rtl;
+    min-height: 52px;
+    border: 1px solid rgba(232, 60, 51, .35);
+    border-radius: 13px;
+    background: #0b0a0a;
+    padding: 9px 12px;
+}
+
+.one-answerstrip img { height: 30px !important; width: auto !important; filter: invert(1) !important; display: block; }
+
+.one-answerstrip.is-empty { border-style: dashed; border-color: var(--hair); }
+
+.one-dirs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 0 0 10px;
+}
+
+.one-dirs[hidden] { display: none; }
+
+.one-chalkb { margin-top: 10px; }
+
+.one-chalkb .one-kb { width: 100%; }
+
+.one-wsep {
+    display: inline-block;
+    color: rgba(246, 239, 230, .55);
+    font: 300 29px/1 Aime, Georgia, serif;
+    margin: 0 14px;
+    transform: translateY(-2px);
+    flex: none;
+}
+
+.one-glyphword .one-wsep { margin: 0 12px; }
+.one-chaltext .one-wsep { font-size: 34px; margin: 0 14px; }
+
+.one-pair { display: inline-flex; align-items: center; flex: none; }
+.one-cardg .one-chalw { display: flex; align-items: center; }

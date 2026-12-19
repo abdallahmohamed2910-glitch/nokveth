@@ -54,6 +54,10 @@
     var ARABIC = /[\u0621-\u063A\u0641-\u064A]/;
     var HAS_ARABIC = /[\u0621-\u063A\u0641-\u064A]/;
 
+    function squash(text) {
+        return normalize(text).replace(/[^\u0621-\u064A]/g, '');
+    }
+
     function normalize(text) {
         return String(text)
             .replace(TASHKEEL, '')
@@ -281,7 +285,10 @@
         { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة، وتكتب توقيعك وتحفظها، و«الترجمة» توريك معنى الكود. والكيبورد المخفي بيفتح الرموز.' }
     ];
 
-    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open', showTrans: false, chalDir: 'A', chalMin: 2 };
+    var state = {
+        chalDir: 'A',
+        chalDirNow: 'A',
+        chalLetters: '', word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open', showTrans: false, chalDir: 'A', chalMin: 2 };
     var ui = {};
 
     function el(tag, cls, text) {
@@ -595,13 +602,7 @@
         var wrap = el('div', 'one-glyphs');
         String(text).split('\n').forEach(function (raw) {
             var line = el('div', 'one-glyphword');
-            var clean = normalize(raw);
-            for (var i = 0; i < clean.length; i += 1) {
-                var c = clean[i];
-                if (/\s/.test(c)) { line.appendChild(el('span', 'one-gap')); continue; }
-                var img = glyphImg(c, false);
-                if (img) line.appendChild(img);
-            }
+            glyphGroups(line, raw);
             wrap.appendChild(line);
         });
         ui.value.textContent = '';
@@ -794,13 +795,36 @@
                 Array.prototype.forEach.call(levels.children, function (c) {
                     c.classList.toggle('is-on', c.getAttribute('data-level') === lv.id);
                 });
+                if (ui.dirs) ui.dirs.hidden = lv.id !== 'nokveth';
                 newChallenge();
             });
             levels.appendChild(b);
         });
         box.appendChild(levels);
 
+        var dirs = el('div', 'one-dirs');
+        [{ id: 'A', label: 'التحدي حروف' }, { id: 'B', label: 'التحدي رموز' }].forEach(function (d) {
+            var b = el('button', 'one-chip' + (state.chalDir === d.id ? ' is-on' : ''), d.label);
+            b.type = 'button';
+            b.setAttribute('data-dir', d.id);
+            b.addEventListener('click', function () {
+                state.chalDir = d.id;
+                Array.prototype.forEach.call(dirs.children, function (c) {
+                    c.classList.toggle('is-on', c.getAttribute('data-dir') === d.id);
+                });
+                newChallenge();
+            });
+            dirs.appendChild(b);
+        });
+        dirs.hidden = state.level !== 'nokveth';
+        box.appendChild(dirs);
+        ui.dirs = dirs;
+
         var chal = el('div', 'one-chal');
+
+        ui.chalText = el('div', 'one-chaltext');
+        ui.chalText.hidden = true;
+        chal.appendChild(ui.chalText);
 
         ui.chalGlyphs = el('div', 'one-chalglyphs');
         chal.appendChild(ui.chalGlyphs);
@@ -819,6 +843,14 @@
             if (ev.key === 'Enter') { ev.preventDefault(); checkChallenge(); }
         });
         chal.appendChild(ui.chalIn);
+
+        ui.chalStrip = el('div', 'one-answerstrip');
+        ui.chalStrip.hidden = true;
+        chal.appendChild(ui.chalStrip);
+
+        ui.chalKb = el('div', 'one-kbhost one-chalkb');
+        ui.chalKb.hidden = true;
+        chal.appendChild(ui.chalKb);
 
         var row = el('div', 'one-chalrow');
         var newBtn = el('button', 'one-btn', 'تحدي جديد');
@@ -851,9 +883,9 @@
         ui.chalAch.addEventListener('click', function () {
             if (!state.chalSeconds) return;
             openAchievement({
-                data: { arabic: state.chalWord, symbols: encodeSymbols(state.chalWord), dir: 'A' },
+                data: { arabic: state.chalWord, symbols: encodeSymbols(state.chalWord), dir: state.chalDirNow || 'A' },
                 seconds: state.chalSeconds,
-                given: ui.chalIn.value
+                given: state.chalDirNow === 'B' ? state.chalLetters : ui.chalIn.value
             });
         });
         chal.appendChild(ui.chalAch);
@@ -882,18 +914,44 @@
             }
         }
         if (ui.chalAch) ui.chalAch.hidden = true;
+        var long = lv.id === 'nokveth';
+        var dir = long ? (state.chalDir || 'A') : 'A';
+        state.chalDirNow = dir;
         var pool = lv.pool.filter(function (w) { return w !== state.chalWord; });
         state.chalWord = pool[Math.floor(Math.random() * pool.length)];
         ui.chalGlyphs.textContent = '';
-        words(state.chalWord).forEach(function (word) {
-            var group = el('span', 'one-chalw');
-            for (var i = 0; i < word.length; i += 1) {
-                var img = glyphImg(word[i], false);
-                if (img) group.appendChild(img);
-            }
-            ui.chalGlyphs.appendChild(group);
-        });
+        glyphGroups(ui.chalGlyphs, state.chalWord);
+        if (ui.chalText) {
+            ui.chalText.hidden = !(long && dir === 'B');
+            ui.chalText.textContent = long && dir === 'B' ? state.chalWord : '';
+        }
+        ui.chalGlyphs.hidden = long && dir === 'B';
+        ui.chalIn.hidden = long && dir === 'B';
         ui.chalIn.value = '';
+        state.chalLetters = '';
+        if (ui.chalStrip) {
+            ui.chalStrip.hidden = !(long && dir === 'B');
+            ui.chalStrip.textContent = '';
+        }
+        if (ui.chalKb) {
+            ui.chalKb.textContent = '';
+            ui.chalKb.hidden = !long;
+            if (long && dir === 'B') {
+                ui.chalKb.appendChild(playKeypad('sym', function (letter) {
+                    state.chalLetters += letter;
+                    paintStrip(ui.chalStrip, state.chalLetters);
+                }, function () {
+                    state.chalLetters = state.chalLetters.slice(0, -1);
+                    paintStrip(ui.chalStrip, state.chalLetters);
+                }));
+            } else if (long) {
+                ui.chalKb.appendChild(playKeypad('let', function (letter) {
+                    ui.chalIn.value = (ui.chalIn.value || '') + letter;
+                }, function () {
+                    ui.chalIn.value = (ui.chalIn.value || '').slice(0, -1);
+                }));
+            }
+        }
         ui.mark.textContent = '';
         ui.mark.className = 'one-mark';
         ui.sol.textContent = '';
@@ -901,9 +959,14 @@
     }
 
     function checkChallenge() {
-        var answer = normalize(ui.chalIn.value || '').replace(/\s+/g, '');
+        var symbols = state.chalDirNow === 'B';
+        var answer = symbols
+            ? normSym(encodeSymbols(state.chalLetters || ''))
+            : squash(ui.chalIn.value || '');
         if (!answer) return;
-        var right = normalize(state.chalWord).replace(/\s+/g, '');
+        var right = symbols
+            ? normSym(encodeSymbols(state.chalWord))
+            : squash(state.chalWord);
         var ok = answer === right;
         ui.mark.className = 'one-mark ' + (ok ? 'ok' : 'no');
         ui.mark.textContent = ok ? '✓' : '✗';
@@ -1018,42 +1081,74 @@
             .replace(/\s+/g, '');
     }
 
-    function keypad(input, after) {
+    function shuffledLetters() {
+        var letters = [];
+        ROWS.forEach(function (row) {
+            row.forEach(function (l) { if (letters.indexOf(l) < 0) letters.push(l); });
+        });
+        for (var i = letters.length - 1; i > 0; i -= 1) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var swap = letters[i];
+            letters[i] = letters[j];
+            letters[j] = swap;
+        }
+        return letters;
+    }
+
+    function playKeypad(mode, onKey, onBack) {
+        var letters = shuffledLetters();
         var kb = el('div', 'one-kb one-playkb');
         kb.dir = 'ltr';
-        ROWS.forEach(function (row) {
+        var per = 9;
+        for (var s = 0; s < letters.length; s += per) {
             var line = el('div', 'one-kbrow');
-            row.forEach(function (letter) {
+            letters.slice(s, s + per).forEach(function (letter) {
                 var b = el('button', 'one-key');
                 b.type = 'button';
+                b.setAttribute('data-letter', letter);
                 b.setAttribute('aria-label', 'رمز ' + letter);
-                var img = glyphImg(letter, false);
+                var img = mode === 'sym' ? glyphImg(letter, false) : null;
                 if (img) b.appendChild(img); else b.textContent = letter;
-                b.addEventListener('click', function () {
-                    input.value += letter;
-                    after();
-                });
+                b.addEventListener('click', function () { onKey(letter); });
                 line.appendChild(b);
             });
             kb.appendChild(line);
-        });
+        }
         var del = el('button', 'one-key one-key-del', '⌫');
         del.type = 'button';
-        del.addEventListener('click', function () {
-            input.value = input.value.slice(0, -1);
-            after();
-        });
+        del.addEventListener('click', onBack);
         kb.lastChild.appendChild(del);
-        var bottom = el('div', 'one-kbrow one-kbbottom');
-        var sp = el('button', 'one-key one-key-space', 'مسافة');
-        sp.type = 'button';
-        sp.addEventListener('click', function () {
-            input.value += ' ';
-            after();
-        });
-        bottom.appendChild(sp);
-        kb.appendChild(bottom);
         return kb;
+    }
+
+    function wordSep() {
+        return el('span', 'one-wsep', '/');
+    }
+
+    function glyphGroups(host, text) {
+        words(text).forEach(function (w, wi) {
+            var group = el('span', 'one-chalw');
+            for (var i = 0; i < w.length; i += 1) {
+                var img = glyphImg(w[i], false);
+                if (img) group.appendChild(img);
+            }
+            if (!wi) { host.appendChild(group); return; }
+            var pair = el('span', 'one-pair');
+            pair.appendChild(wordSep());
+            pair.appendChild(group);
+            host.appendChild(pair);
+        });
+    }
+
+    function paintStrip(node, letters) {
+        node.textContent = '';
+        words(letters).forEach(function (w) {
+            for (var i = 0; i < w.length; i += 1) {
+                var img = glyphImg(w[i], false);
+                if (img) node.appendChild(img);
+            }
+        });
+        node.classList.toggle('is-empty', !letters);
     }
 
     function clock(sec) {
@@ -1187,6 +1282,9 @@
         answer.autocomplete = 'off';
         answer.spellcheck = false;
         play.appendChild(answer);
+        var strip = el('div', 'one-answerstrip');
+        strip.hidden = true;
+        play.appendChild(strip);
         var kbHost = el('div', 'one-kbhost');
         play.appendChild(kbHost);
         var checkBtn = el('button', 'one-btn one-btn-primary one-makego', 'تحقق');
@@ -1204,6 +1302,7 @@
 
         var playState = null;
         var ticker = null;
+        var playLetters = '';
 
         var stopTimer = function () {
             if (ticker) { clearInterval(ticker); ticker = null; }
@@ -1249,20 +1348,24 @@
             answer.disabled = false;
             answer.value = '';
             kbHost.textContent = '';
+            playLetters = '';
+            strip.textContent = '';
             hint.textContent = data.dir === 'B' ? 'طلّع رموز الكلمة دي' : 'فك الرموز دي واكتب الكلمة';
+            answer.hidden = data.dir === 'B';
+            strip.hidden = data.dir !== 'B';
             if (data.dir === 'B') {
                 challenge.textContent = data.arabic;
-                kbHost.appendChild(keypad(answer, function () { answer.focus(); }));
+                var repaint = function () { paintStrip(strip, playLetters); };
+                repaint();
+                kbHost.appendChild(playKeypad('sym', function (letter) {
+                    playLetters += letter;
+                    repaint();
+                }, function () {
+                    playLetters = playLetters.slice(0, -1);
+                    repaint();
+                }));
             } else {
-                words(data.arabic).forEach(function (w, wi) {
-                    if (wi) challenge.appendChild(el('span', 'one-gap'));
-                    var group = el('span', 'one-chalw');
-                    w.split('').forEach(function (ch) {
-                        var img = glyphImg(ch, false);
-                        if (img) group.appendChild(img);
-                    });
-                    challenge.appendChild(group);
-                });
+                glyphGroups(challenge, data.arabic);
             }
             timerEl.textContent = clock(playState.total);
             timerEl.classList.remove('is-over');
@@ -1291,11 +1394,11 @@
 
         checkBtn.addEventListener('click', function () {
             if (!playState || playState.done) return;
-            var given = answer.value || '';
+            var given = playState.data.dir === 'B' ? playLetters : (answer.value || '');
             if (!given.trim()) return;
             var ok = playState.data.dir === 'B'
                 ? normSym(encodeSymbols(given)) === normSym(playState.data.symbols)
-                : normalize(given).replace(/\s+/g, '') === playState.data.arabic.replace(/\s+/g, '');
+                : squash(given) === squash(playState.data.arabic);
             finish(ok, ok ? '' : 'wrong', given);
         });
 
@@ -1404,11 +1507,7 @@
         card.appendChild(el('div', 'one-cardt', 'Nokveth Cipher'));
 
         var row = el('div', 'one-cardg');
-        state.word.split('').forEach(function (letter) {
-            if (/\s/.test(letter)) { row.appendChild(el('span', 'one-gap')); return; }
-            var img = glyphImg(letter, false);
-            if (img) row.appendChild(img);
-        });
+        glyphGroups(row, state.word);
         card.appendChild(row);
 
         var wordLine = el('div', 'one-cardw', state.word);
@@ -1597,13 +1696,24 @@
                 width = 0;
             }
             if (line.length) {
-                line.push({ gap: true, w: sep });
+                line.push({ gap: true, sep: true, w: sep });
                 width += sep;
             }
             pieces.forEach(function (p) { line.push(p); width += p.w; });
         });
         if (line.length) lines.push({ items: line, w: width });
         return lines;
+    }
+
+    function drawWordSep(g, cx, cy, size) {
+        g.save();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.direction = 'ltr';
+        g.fillStyle = 'rgba(246, 239, 230, 0.45)';
+        g.font = '300 ' + Math.round(size * 0.92) + 'px Aime, Georgia, serif';
+        g.fillText('/', cx, cy);
+        g.restore();
     }
 
     function posterFrame(g, w, h) {
@@ -1669,7 +1779,9 @@
                 var x = W / 2 + line.w / 2;
                 line.items.forEach(function (item) {
                     x -= item.w;
-                    if (!item.gap) {
+                    if (item.sep) {
+                        drawWordSep(g, x + item.w / 2, y, size);
+                    } else if (!item.gap) {
                         var img = GLYPH_IMG[item.ch];
                         if (img) {
                             var h = size;
@@ -1781,7 +1893,9 @@
                     var x = W / 2 + line.w / 2;
                     line.items.forEach(function (item) {
                         x -= item.w;
-                        if (!item.gap) {
+                        if (item.sep) {
+                            drawWordSep(g, x + item.w / 2, y, size);
+                        } else if (!item.gap) {
                             var img = GLYPH_IMG[item.ch];
                             if (img) {
                                 var h = size;
