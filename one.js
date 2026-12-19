@@ -780,6 +780,15 @@
         { id: 'nokveth', label: 'نوكفيث', pool: CHALLENGE_TEXTS }
     ];
 
+    window.addEventListener('resize', function () {
+        if (state.level === 'nokveth') fitChallenge();
+    });
+
+    document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('.one-tab')) fitSoon();
+    });
+
     function buildRandom() {
         var panel = el('section', 'one-panel');
         panel.setAttribute('data-panel', 'random');
@@ -853,6 +862,7 @@
         chal.appendChild(ui.chalKb);
 
         var row = el('div', 'one-chalrow');
+        ui.chalRow = row;
         var newBtn = el('button', 'one-btn', 'تحدي جديد');
         newBtn.type = 'button';
         newBtn.addEventListener('click', function () { newChallenge(); });
@@ -893,6 +903,36 @@
         box.appendChild(chal);
         panel.appendChild(box);
         return panel;
+    }
+
+    function fitChallenge() {
+        if (!ui.chalGlyphs || ui.chalGlyphs.hidden) return;
+        var host = ui.chalGlyphs;
+        host.style.maxHeight = '';
+        var top = host.getBoundingClientRect().top;
+        var below = 0;
+        [ui.chalTimer, ui.chalIn, ui.chalStrip, ui.chalKb, ui.chalRow].forEach(function (n) {
+            if (n && !n.hidden) below += n.getBoundingClientRect().height + 10;
+        });
+        var avail = window.innerHeight - top - below - 18;
+        if (avail < 64) avail = 64;
+        host.style.maxHeight = Math.round(avail) + 'px';
+        for (var pass = 0; pass < 4; pass += 1) {
+            var bottom = 0;
+            [ui.chalKb, ui.chalRow].forEach(function (n) {
+                if (n && !n.hidden) bottom = Math.max(bottom, n.getBoundingClientRect().bottom);
+            });
+            var over = Math.round(bottom - window.innerHeight + 10);
+            if (over <= 0) break;
+            var cur = parseFloat(host.style.maxHeight) || host.clientHeight;
+            host.style.maxHeight = Math.max(64, Math.round(cur - over)) + 'px';
+        }
+    }
+
+    function fitSoon() {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitChallenge);
+        setTimeout(fitChallenge, 350);
+        setTimeout(fitChallenge, 900);
     }
 
     function newChallenge() {
@@ -956,6 +996,7 @@
         ui.mark.className = 'one-mark';
         ui.sol.textContent = '';
         ui.sol.hidden = true;
+        fitSoon();
     }
 
     function checkChallenge() {

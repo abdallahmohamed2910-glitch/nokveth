@@ -716,3 +716,33 @@ html.one-on body {
 
 .one-pair { display: inline-flex; align-items: center; flex: none; }
 .one-cardg .one-chalw { display: flex; align-items: center; }
+
+/* the long نوكفيث text scrolls inside its own box so the timer, answer and keypad stay on screen */
+.one-chalglyphs {
+    max-height: 34vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px 0;
+    scrollbar-width: thin;
+}
+
+.one-chaltext { max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+
+.one-chalkb { margin-top: 8px; }
+.one-chalkb .one-kbrow { gap: 6px; }
+.one-chalkb .one-key { height: 38px; }
+.one-chalkb .one-key img { height: 22px !important; }
+.one-chalkb .one-kb { gap: 6px; }
+
+@media (max-height: 640px) {
+    .one-chalkb .one-key { height: 33px; }
+    .one-chalkb .one-key img { height: 19px !important; }
+    .one-chalkb .one-kbrow { gap: 5px; }
+}
+
+.one-chalglyphs::-webkit-scrollbar { width: 4px; }
+.one-chalglyphs::-webkit-scrollbar-thumb { background: rgba(232, 60, 51, .45); border-radius: 3px; }
+.one-chalglyphs::-webkit-scrollbar-track { background: transparent; }
+
+.one-chalkb .one-kbrow { justify-content: center; }
+.one-chalkb .one-key { flex: 0 0 auto; min-width: 34px; }
