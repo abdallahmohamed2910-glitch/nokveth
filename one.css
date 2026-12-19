@@ -597,3 +597,37 @@ html.one-on body {
     color: #fff8f4;
     font-weight: 600;
 }
+
+.one-makerow { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+
+.one-chip {
+    border: 1px solid var(--hair);
+    background: rgba(255, 255, 255, .03);
+    color: rgba(246, 239, 230, .72);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 11px;
+    padding: 6px 11px;
+    cursor: pointer;
+}
+
+.one-chip.is-on {
+    background: linear-gradient(#e83c33, #bf2a24);
+    border-color: rgba(232, 60, 51, .8);
+    color: #fff8f4;
+    font-weight: 600;
+}
+
+.one-min {
+    width: 58px;
+    margin-inline-start: auto;
+    border: 1px solid var(--hair);
+    border-radius: 9px;
+    background: #0b0a0a;
+    color: #fdf8f2;
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 8px;
+    text-align: center;
+    outline: none;
+}

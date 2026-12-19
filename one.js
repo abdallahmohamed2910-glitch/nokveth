@@ -44,7 +44,7 @@
         });
     });
 
-    var FAMILY_CHAR = { 1: 'ı', 2: 'v', 3: 'j', 4: 'm', 5: 'o', 6: 't', 7: 'c', 8: 'q', 9: '>' };
+    var FAMILY_CHAR = { 1: 'i', 2: 'v', 3: 'j', 4: 'm', 5: 'o', 6: 't', 7: 'c', 8: 'q', 9: '>' };
     var CHAR_FAMILY = {};
     Object.keys(FAMILY_CHAR).forEach(function (k) { CHAR_FAMILY[FAMILY_CHAR[k]] = Number(k); });
     ['i', '|', '1', 'l', 'I'].forEach(function (c) { CHAR_FAMILY[c] = 1; });
@@ -80,7 +80,7 @@
                 if (c === 'ء') { s += '^'; continue; }
                 var fam = FAMILY_OF[c];
                 if (!fam) continue;
-                s += FAMILY_CHAR[fam] + '·'.repeat(DOTS[c][0]) + ','.repeat(DOTS[c][1]);
+                s += FAMILY_CHAR[fam] + '.'.repeat(DOTS[c][0]) + ','.repeat(DOTS[c][1]);
             }
             return s;
         }).join(' ');
@@ -270,7 +270,7 @@
         { t: 'الأزرار', p: '«نسخ» ياخد الكود الرقمي، «نطق» يشغّل الصوت، «طبع الشفرة» يوريك الكارت صورة كبيرة، وتكتب توقيعك وتحفظها، و«الترجمة» توريك معنى الكود. والكيبورد المخفي بيفتح الرموز.' }
     ];
 
-    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open', showTrans: false };
+    var state = { word: '', mode: '', photo: null, chalWord: '', level: 'easy', codeMode: 'open', showTrans: false, chalDir: 'A', chalMin: 2 };
     var ui = {};
 
     function el(tag, cls, text) {
@@ -864,12 +864,30 @@
 
     /* ---- تحدي بكود ---- */
 
+    function b64url(str) {
+        var bytes = new TextEncoder().encode(str);
+        var bin = '';
+        for (var i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function unb64url(s) {
+        var t = s.replace(/-/g, '+').replace(/_/g, '/');
+        while (t.length % 4) t += '=';
+        var bin = atob(t);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+    }
+
     /* the old code line: NK2|dir|minutes|startedAt|content */
     function makeChallenge(text) {
-        var sym = encodeSymbols(text);
-        if (!sym) return null;
-        var code = 'NK2|A|2|' + Date.now() + '|' + sym;
-        var link = location.origin + location.pathname + '#t=' + encodeURIComponent(code);
+        var dir = state.chalDir === 'B' ? 'B' : 'A';
+        var body = dir === 'A' ? encodeSymbols(text) : words(text).join(' ');
+        if (!body) return null;
+        var minutes = Math.max(1, Math.min(60, Math.round(Number(state.chalMin) || 2)));
+        var code = 'NK2|' + dir + '|' + minutes + '|' + Date.now() + '|' + body;
+        var link = location.origin + location.pathname + '#t=' + b64url(code);
         return { code: code, link: link };
     }
 
@@ -877,7 +895,15 @@
         var t = String(text || '').trim();
         if (!t) return '';
         var hash = t.match(/#t=([^\s&]+)/);
-        if (hash) { try { t = decodeURIComponent(hash[1]); } catch (e) { t = hash[1]; } }
+        if (hash) {
+            var payload = hash[1];
+            try {
+                var un = unb64url(payload);
+                t = /^NK[12]\|/.test(un) ? un : decodeURIComponent(payload);
+            } catch (e) {
+                try { t = decodeURIComponent(payload); } catch (e2) { t = payload; }
+            }
+        }
         var parts = t.split('|');
         if (parts.length >= 4) {
             var head = parts[0].trim().toUpperCase();
@@ -918,6 +944,37 @@
 
         /* ---- make a challenge ---- */
         var makePane = el('div', 'one-pane');
+
+        var opts = el('div', 'one-makerow');
+        var dirA = el('button', 'one-chip' + (state.chalDir === 'A' ? ' is-on' : ''), 'التحدي رموز');
+        dirA.type = 'button';
+        var dirB = el('button', 'one-chip' + (state.chalDir === 'B' ? ' is-on' : ''), 'التحدي حروف');
+        dirB.type = 'button';
+        dirA.addEventListener('click', function () {
+            state.chalDir = 'A';
+            dirA.classList.add('is-on');
+            dirB.classList.remove('is-on');
+        });
+        dirB.addEventListener('click', function () {
+            state.chalDir = 'B';
+            dirB.classList.add('is-on');
+            dirA.classList.remove('is-on');
+        });
+        var minIn = document.createElement('input');
+        minIn.className = 'one-min';
+        minIn.type = 'number';
+        minIn.min = '1';
+        minIn.max = '60';
+        minIn.value = String(state.chalMin);
+        minIn.setAttribute('aria-label', 'دقايق التحدي');
+        minIn.addEventListener('input', function () {
+            state.chalMin = Math.max(1, Math.min(60, Math.round(Number(minIn.value) || 2)));
+        });
+        opts.appendChild(dirA);
+        opts.appendChild(dirB);
+        opts.appendChild(minIn);
+        makePane.appendChild(opts);
+
         var makeRow = el('div', 'one-inrow');
         ui.makeIn = document.createElement('textarea');
         ui.makeIn.className = 'one-in';
