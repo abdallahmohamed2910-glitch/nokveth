@@ -177,6 +177,31 @@
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
 
+    /* a tour wait that gives up the moment the step changes, so nothing ever hangs */
+    var tourSeq = 0;
+    function tw(ms) {
+        var my = tourSeq;
+        return new Promise(function (resolve) {
+            var done = false;
+            var iv = null;
+            var to = setTimeout(function () {
+                if (done) return;
+                done = true;
+                if (iv) clearInterval(iv);
+                resolve(true);
+            }, ms);
+            iv = setInterval(function () {
+                if (done) return;
+                if (my !== tourSeq) {
+                    done = true;
+                    clearTimeout(to);
+                    clearInterval(iv);
+                    resolve(false);
+                }
+            }, 40);
+        });
+    }
+
     function tab(name) {
         var tabs = Array.prototype.slice.call(document.querySelectorAll('.nk-tab'));
         for (var i = 0; i < tabs.length; i += 1) {
@@ -507,80 +532,82 @@
 
     var TOUR = [
         { tab: 'decode', selNow: function () { return document.querySelector('.one-tabs'); },
-          t: 'أربع تابات', wait: 200,
-          p: 'الصفحة مقسومة على أربع تابات: «فك الشفرة» للكتابة والترجمة، «تعلم» للحروف وأصواتها وصورة المفتاح، «تحدي عشوائي» للتحديات، و«تحدي بكود» عشان تبعت تحدي لصاحبك. الجولة بتعدّي عليهم كلهم.' },
+          t: 'أربع تابات', wait: 120,
+          p: 'الصفحة أربع تابات: «فك الشفرة» للكتابة والترجمة، «تعلم» للحروف وأصواتها وصورة المفتاح، «تحدي عشوائي» للتحديات، و«تحدي بكود» عشان تبعت تحدي لصاحبك. الجولة بتعدّي عليهم كلهم.' },
 
         /* ---- أكتب: من العربي للرموز ---- */
-        { tab: 'decode', sel: '.one-in', t: 'اكتب هنا', wait: 220,
-          p: 'اكتب أي كلام عربي في الخانة دي ورموزه تطلع على طول تحت. بنكتب دلوقتي «نوكفيث» حرف حرف — بص على السطر اللي تحت.',
+        { tab: 'decode', sel: '.one-in', t: 'اكتب هنا', wait: 140,
+          p: 'اكتب أي كلام عربي هنا ورموزه تطلع على طول تحت. بنكتب «نوكفيث» حرف حرف — بص على السطر اللي تحت.',
           act: async function () {
               var w = 'نوكفيث';
               var f = ui.field;
               f.value = '';
               f.dispatchEvent(new Event('input', { bubbles: true }));
-              await wait(180);
+              if (!(await tw(120))) return;
               for (var i = 1; i <= w.length; i += 1) {
                   f.value = w.slice(0, i);
                   f.dispatchEvent(new Event('input', { bubbles: true }));
-                  await wait(110);
+                  if (!(await tw(70))) return;
               }
           } },
-        { tab: 'decode', sel: '.one-out', t: 'الرموز بتطلع هنا', sym: 'نوكفيث', wait: 320,
-          p: 'شكل «نوكفيث» بالرموز. كل حرف له رمز، والفاصل الصغير اللي في النص بين كل كلمة واللي بعدها.' },
-        { tab: 'decode', sel: '.one-kbtoggle', t: 'الكيبورد', wait: 520,
-          p: 'كيبورد الرموز مخفي في الزرار ده عشان الصفحة تفضل نضيفة. دوس عليه يفتح، وتدوس تاني يقفل.',
+        { tab: 'decode', sel: '.one-out', t: 'الرموز بتطلع هنا', sym: 'نوكفيث', wait: 160,
+          p: 'شكل «نوكفيث» بالرموز. كل حرف له رمز، والفاصل الصغير بين كل كلمة واللي بعدها.' },
+        { tab: 'decode', sel: '.one-kbtoggle', t: 'الكيبورد', wait: 200,
+          p: 'كيبورد الرموز مخفي في الزرار ده. دوس عليه يفتح، وتدوس تاني يقفل.',
           act: async function () {
               if (ui.kbToggle && ui.kbHost && ui.kbHost.hidden) ui.kbToggle.click();
+              await tw(180);
           } },
-        { tab: 'decode', sel: '.one-kb', t: 'كل مفتاح رمز', wait: 420,
-          p: 'كل مفتاح رمز، وبيكتب حرفه في الخانة. تحت: ⌫ يمسح، «نسخ» ياخد الكود كأرقام، «مسافة»، «نطق» يقرا الكلمة بصوت عالي، و↵ سطر جديد. بنضغط تلات مفاتيح قدامك.',
+        { tab: 'decode', sel: '.one-kb', t: 'كل مفتاح رمز', wait: 200,
+          p: 'كل مفتاح رمز وبيكتب حرفه في الخانة. تحت: ⌫ يمسح، «نسخ» ياخد الكود أرقام، «مسافة»، «نطق» يقرا الكلمة بصوت عالي، و↵ سطر جديد.',
           act: async function () {
               var pick = ['ن', 'و', 'ك'];
               for (var i = 0; i < pick.length; i += 1) {
                   var b = ui.kbHost ? ui.kbHost.querySelector('.one-key[aria-label="رمز ' + pick[i] + '"]') : null;
-                  if (b) { b.click(); await wait(230); }
+                  if (b) b.click();
+                  if (!(await tw(150))) return;
               }
           } },
-        { tab: 'decode', sel: '.one-image', t: 'صورة فيها شفرة', wait: 300,
-          p: 'لو الشفرة مكتوبة بخط الإيد على ورقة، دوس هنا واختار الصورة من المعرض أو صوّرها بالكاميرا. الصورة تفضل ظاهرة فوق، والكلمة اللي فيها تطلع تحتها.' },
-        { tab: 'decode', sel: '.one-tools .one-tool:last-child', t: 'طبع الشفرة', wait: 1100,
-          p: '«طبع الشفرة» بتعمل صورة كاملة: رموز الكلمة، وتحتها الإجابة لو دوست «الترجمة»، وفيها خانة تكتب فيها توقيعك قبل ما تحفظها على جهازك.',
+        { tab: 'decode', sel: '.one-image', t: 'صورة فيها شفرة', wait: 120,
+          p: 'لو الشفرة مكتوبة بخط الإيد على ورقة، دوس هنا واختار الصورة أو صوّرها بالكاميرا. الصورة تفضل ظاهرة فوق، والكلمة اللي فيها تطلع تحتها.' },
+        { tab: 'decode', sel: '.one-tools .one-tool:last-child', t: 'طبع الشفرة', wait: 260,
           selNow: function () { return document.querySelector('.one-posterwrap') || null; },
-          act: async function () { if (ui.printBtn) ui.printBtn.click(); await wait(900); },
+          p: '«طبع الشفرة» بتعمل صورة كاملة: رموز الكلمة، وتحتها الإجابة لو دوست «الترجمة»، وخانة تكتب فيها توقيعك قبل ما تحفظها.',
+          act: async function () {
+              if (ui.printBtn) ui.printBtn.click();
+              await tw(240);
+          },
           leave: function () { closeVeils(); } },
-        { tab: 'decode', sel: '.one-tools', t: 'بالعكس كمان', wait: 520,
+        { tab: 'decode', sel: '.one-tools', t: 'بالعكس كمان', wait: 220,
           p: 'لو كتبت الكود (أرقام) بدل العربي، الصفحة تفهمه وترجّعه عربي. «الترجمة» بتظهر العربي وتخفيه زي ما تحب.',
           act: async function () {
               var f = ui.field;
-              f.value = '';
-              f.dispatchEvent(new Event('input', { bubbles: true }));
-              await wait(200);
               f.value = encodeDigits('نوكفيث');
               f.dispatchEvent(new Event('input', { bubbles: true }));
-              await wait(400);
+              await tw(200);
           } },
 
         /* ---- تعلم ---- */
         { tab: 'learn', sel: function () { return document.querySelector('.one-keycard') || null; },
-          t: 'صورة المفتاح', wait: 1200,
-          p: '«صورة المفتاح» تنزّل الشفرة كلها صورة واحدة بالتصميم الدهبي: نسخة بالترجمة ونسخة بالنطق كمان. دوس على اللي تحبه وينزل على جهازك.',
+          t: 'صورة المفتاح', wait: 320,
+          p: '«صورة المفتاح» تنزّل الشفرة كلها صورة واحدة بالتصميم الدهبي: نسخة بالترجمة ونسخة بالنطق. دوس على اللي تحبه وينزل على جهازك.',
           act: async function () {
               var b = ui.panels.learn ? ui.panels.learn.querySelector('.one-keybtn') : null;
               if (b) b.click();
-              await wait(700);
+              await tw(280);
           },
           leave: function () { closeVeils(); } },
-        { tab: 'learn', sel: '.one-grid', t: 'كل حرف وصوته', wait: 320,
-          p: 'دوس على أي حرف تسمع صوته — نفس الأصوات المسجلة للحروف. بنضغط «ن» دلوقتي، سمعت الصوت؟',
+        { tab: 'learn', sel: '.one-grid', t: 'كل حرف وصوته', wait: 140,
+          p: 'دوس على أي حرف تسمع صوته. بنضغط «ن» دلوقتي — سمعت الصوت؟',
           act: async function () {
               var cell = ui.grid ? ui.grid.children[LETTERS.indexOf('ن')] : null;
               if (cell) {
                   var img = cell.querySelector('img');
                   (img || cell).click();
               }
-              await wait(300);
+              await tw(120);
           } },
-        { tab: 'learn', sel: '.one-fams', t: 'العائلات', wait: 320,
+        { tab: 'learn', sel: '.one-fams', t: 'العائلات', wait: 140,
           p: 'الحروف بتتلم في عائلات، كل عائلة رمزها واحد والفرق في النقط. دوس على العائلة تسمع كل حروفها ورا بعض.',
           act: async function () {
               var f = ui.fams ? ui.fams.children[0] : null;
@@ -588,87 +615,87 @@
                   var img = f.querySelector('img');
                   (img || f).click();
               }
-              await wait(300);
+              await tw(120);
           } },
 
         /* ---- تحدي عشوائي ---- */
-        { tab: 'random', sel: '.one-dirs', t: 'اتجاه التحدي', wait: 700,
-          p: '«التحدي حروف»: تشوف رموز وتكتب الكلمة بحروفها. «التحدي رموز»: تشوف الكلمة وتطلّع رموزها من كيبورد الرموز. بنبدّل بينهم قدامك.',
+        { tab: 'random', sel: '.one-dirs', t: 'اتجاه التحدي', wait: 260,
+          p: '«التحدي حروف»: تشوف رموز وتكتب الكلمة بحروفها. «التحدي رموز»: تشوف الكلمة وتطلّع رموزها من كيبورد الرموز.',
           act: async function () {
               var chips = ui.dirs ? ui.dirs.querySelectorAll('.one-chip') : [];
-              if (chips[1]) { chips[1].click(); await wait(800); }
-              if (chips[0]) { chips[0].click(); await wait(600); }
+              if (chips[1]) chips[1].click();
+              if (!(await tw(300))) return;
+              if (chips[0]) chips[0].click();
+              await tw(220);
           } },
-        { tab: 'random', sel: '.one-levels', t: 'الصعوبة', wait: 700,
-          p: 'أربع درجات: سهل كلمة واحدة، متوسط كلمتين، صعب جملة، ونوكفيث قطعة كبيرة بعدّاد وقت. بنبدأ بسهل.',
+        { tab: 'random', sel: '.one-levels', t: 'الصعوبة', wait: 260,
+          p: 'أربع درجات: سهل كلمة واحدة، متوسط كلمتين، صعب جملة، ونوكفيث قطعة كبيرة بعدّاد وقت.',
           act: async function () {
               var b = ui.panels.random ? ui.panels.random.querySelector('.one-level[data-level="easy"]') : null;
               if (b) b.click();
-              await wait(700);
+              await tw(240);
           } },
-        { tab: 'random', sel: '.one-chal', t: 'حل التحدي', wait: 600,
-          p: 'اكتب إجابتك في الخانة ودوس «تحقق». لو عرفت تحلها بسرعة، ولو وقفت دوس «شوف الحل» يوريك الإجابة. بنحل واحدة قدامك دلوقتي.',
+        { tab: 'random', sel: '.one-chal', t: 'حل التحدي', wait: 200,
+          p: 'اكتب إجابتك ودوس «تحقق». لو وقفت دوس «شوف الحل» يوريك الإجابة. بنحل واحدة قدامك.',
           act: async function () {
-              await wait(400);
               if (!state.chalWord) newChallenge();
-              await wait(400);
+              if (!(await tw(220))) return;
               ui.chalIn.value = state.chalWord;
               ui.chalIn.dispatchEvent(new Event('input', { bubbles: true }));
               var b = byText(ui.chalBox, 'تحقق');
               if (b) b.click();
-              await wait(600);
+              await tw(220);
           } },
-        { tab: 'random', sel: '.one-levels', t: 'تحدي نوكفيث', wait: 700,
+        { tab: 'random', sel: '.one-levels', t: 'تحدي نوكفيث', wait: 200,
           p: '«نوكفيث» أصعب درجة: قطعة كبيرة والوقت بيعد لفوق. بنبدّل عليها ونحلها — خد بالك من الزرار اللي بيظهر بعد الحل.',
           act: async function () {
               var b = ui.panels.random ? ui.panels.random.querySelector('.one-level[data-level="nokveth"]') : null;
               if (b) b.click();
-              await wait(3400);
+              if (!(await tw(900))) return;
               ui.chalIn.value = state.chalWord;
               ui.chalIn.dispatchEvent(new Event('input', { bubbles: true }));
               var c = byText(ui.chalBox, 'تحقق');
               if (c) c.click();
-              await wait(900);
+              await tw(320);
           } },
         { tab: 'random', sel: function () { return document.querySelector('.one-posterwrap') || ui.chalAch || null; },
-          t: 'صورة الإنجاز', wait: 1400,
-          p: 'دي صورة الإنجاز: الشفرة اللي كانت معروضة، الإجابة اللي كتبتها، والوقت. وفي خانة تحت تكتب فيها توقيعك — بنكتب NOKVETH ونشوفه بيتكتب على الصورة.',
+          t: 'صورة الإنجاز', wait: 340,
+          p: 'صورة الإنجاز: الشفرة اللي كانت معروضة، الإجابة اللي كتبتها، والوقت. وفي خانة تحت تكتب فيها توقيعك — بنكتب NOKVETH ونشوفه على الصورة.',
           act: async function () {
-              if (ui.chalAch && !ui.chalAch.hidden) {
-                  ui.chalAch.click();
-                  await wait(1200);
-                  var sig = document.querySelector('.one-sig');
-                  if (sig) {
-                      sig.value = 'NOKVETH';
-                      sig.dispatchEvent(new Event('input', { bubbles: true }));
-                  }
-                  await wait(900);
+              if (!ui.chalAch || ui.chalAch.hidden) return;
+              ui.chalAch.click();
+              if (!(await tw(280))) return;
+              var sig = document.querySelector('.one-sig');
+              if (sig) {
+                  sig.value = 'NOKVETH';
+                  sig.dispatchEvent(new Event('input', { bubbles: true }));
               }
+              await tw(280);
           },
           leave: function () { closeVeils(); } },
 
         /* ---- تحدي بكود ---- */
-        { tab: 'code', sel: '.one-modes', t: 'تحدي بكود', wait: 900,
-          p: '«اعمل تحدي» تطلّع كود ولينك تبعته لصاحبك، و«افتح تحدي» تلعب كود حد بعتهولك. بنعمل كود لكلمة «نوكفيث» دلوقتي.',
+        { tab: 'code', sel: '.one-modes', t: 'تحدي بكود', wait: 300,
+          p: '«اعمل تحدي» تطلّع كود ولينك تبعته لصاحبك، و«افتح تحدي» تلعب كود حد بعتهولك. بنعمل كود لكلمة «نوكفيث».',
           act: async function () {
               var mk = byText(ui.panels.code, 'اعمل تحدي');
               if (mk) mk.click();
-              await wait(600);
+              if (!(await tw(180))) return;
               if (ui.makeIn) {
                   ui.makeIn.value = 'نوكفيث';
                   ui.makeIn.dispatchEvent(new Event('input', { bubbles: true }));
               }
               var go = byText(ui.panels.code, 'اعمل الكود');
               if (go) go.click();
-              await wait(900);
+              await tw(220);
           } },
-        { tab: 'code', sel: '.one-out', t: 'الكود واللينك', wait: 600,
-          p: 'الكود فيه الاتجاه والوقت والرموز. دوس «نسخ الكود» أو «نسخ اللينك» وابعته. اللي يستلمه يفتح «افتح تحدي» ويلعب على طول.' },
+        { tab: 'code', sel: '.one-out', t: 'الكود واللينك', wait: 160,
+          p: 'الكود فيه الاتجاه والوقت والرموز. دوس «نسخ الكود» أو «نسخ اللينك» وابعته. اللي يستلمه يفتح «افتح تحدي» ويلعب.' },
 
         /* ---- خلصنا ---- */
         { tab: 'decode', selNow: function () { return document.querySelector('.one-tourbtn'); },
-          t: 'خلصنا الجولة', wait: 300,
-          p: 'دي الجولة كلها: الكتابة والرموز، الكيبورد وأزراره، صورة الشفرة، الترجمة، طبع الشفرة، صورة المفتاح، أصوات الحروف والعائلات، التحديات وحلّها، صورة الإنجاز وتوقيعك، والتحدي بالكود. تقدر تعيدها في أي وقت من الزرار ده.' }
+          t: 'خلصنا الجولة', wait: 120,
+          p: 'دي الجولة كلها: الكتابة والرموز، الكيبورد وأزراره، صورة الشفرة، الترجمة، طبع الشفرة، صورة المفتاح، أصوات الحروف والعائلات، التحديات وحلّها، صورة الإنجاز وتوقيعك، والتحدي بالكود. تعيدها في أي وقت من الزرار ده.' }
     ];
 
     var state = {
@@ -2718,11 +2745,25 @@
         return found;
     }
 
+    function closeVeils() {
+        Array.prototype.forEach.call(document.querySelectorAll('.one-veil'), function (v) {
+            if (v.parentNode) v.parentNode.removeChild(v);
+        });
+    }
+
+    function byText(root, text) {
+        if (!root) return null;
+        var found = null;
+        Array.prototype.forEach.call(root.querySelectorAll('button'), function (b) {
+            if (!found && b.textContent.trim() === text) found = b;
+        });
+        return found;
+    }
+
     function openTour() {
         var startTab = 'decode';
         TABS.forEach(function (t) { if (ui.tabs[t.id] && ui.tabs[t.id].classList.contains('is-on')) startTab = t.id; });
         var step = 0;
-        var busy = false;
         var block = el('div', 'one-tourblock');
         var spot = el('div', 'one-spot');
         var tip = el('div', 'one-tip');
@@ -2758,7 +2799,46 @@
             }
         };
 
+        var nodeFor = function (s) {
+            var node = null;
+            if (s.selNow) node = s.selNow();
+            if (!node && typeof s.sel === 'function') node = s.sel();
+            if (!node && ui.panels[s.tab]) node = ui.panels[s.tab].querySelector(s.sel);
+            return node;
+        };
+
+        var paint = function () {
+            var s = TOUR[step];
+            var node = nodeFor(s);
+            if (!node) {
+                spot.hidden = true;
+                tip.style.transform = 'translateX(-50%)';
+                tip.style.top = '18%';
+                tip.style.left = '50%';
+                return;
+            }
+            var r = node.getBoundingClientRect();
+            spot.hidden = false;
+            spot.style.transform = 'none';
+            spot.style.top = (r.top - 8) + 'px';
+            spot.style.left = (r.left - 8) + 'px';
+            spot.style.width = (r.width + 16) + 'px';
+            spot.style.height = (r.height + 16) + 'px';
+            var vh = window.innerHeight, vw = window.innerWidth;
+            var tw2 = Math.min(360, vw - 24);
+            tip.style.width = tw2 + 'px';
+            tip.style.transform = 'none';
+            var th = tip.offsetHeight || 200;
+            var below = r.bottom + 18;
+            var top = (below + th < vh - 10) ? below : Math.max(12, r.top - th - 18);
+            if (top + th > vh - 10) top = Math.max(12, vh - th - 12);
+            tip.style.top = top + 'px';
+            var left = Math.min(Math.max(12, r.left + r.width / 2 - tw2 / 2), vw - tw2 - 12);
+            tip.style.left = left + 'px';
+        };
+
         var close = function () {
+            tourSeq += 1;
             cleanup();
             closeVeils();
             if (block.parentNode) block.parentNode.removeChild(block);
@@ -2771,54 +2851,13 @@
             showTab(startTab);
         };
 
-        var current = null;
-
-        var paint = function () {
-            var s = TOUR[step];
-            var node = null;
-            if (s.selNow) node = s.selNow();
-            if (!node && typeof s.sel === 'function') node = s.sel();
-            if (!node && ui.panels[s.tab]) node = ui.panels[s.tab].querySelector(s.sel);
-            if (current && !current.parentNode) current = null;
-            if (!node) {
-                spot.hidden = true;
-                tip.style.top = '18%';
-                tip.style.left = '50%';
-                tip.style.transform = 'translateX(-50%)';
-                return;
-            }
-            var r = node.getBoundingClientRect();
-            spot.hidden = false;
-            spot.style.transform = 'none';
-            spot.style.top = (r.top - 8) + 'px';
-            spot.style.left = (r.left - 8) + 'px';
-            spot.style.width = (r.width + 16) + 'px';
-            spot.style.height = (r.height + 16) + 'px';
-            var vh = window.innerHeight, vw = window.innerWidth;
-            var tw = Math.min(360, vw - 24);
-            tip.style.width = tw + 'px';
-            tip.style.transform = 'none';
-            var th = tip.offsetHeight || 200;
-            var below = r.bottom + 18;
-            var top = (below + th < vh - 10) ? below : Math.max(12, r.top - th - 18);
-            if (top + th > vh - 10) top = Math.max(12, vh - th - 12);
-            tip.style.top = top + 'px';
-            var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
-            tip.style.left = left + 'px';
-        };
-
-        var showStep = async function () {
-            if (busy) return;
-            busy = true;
+        /* the words go up at once; whatever the step does runs behind them and
+           can be abandoned the instant the user moves on */
+        var showStep = function () {
+            tourSeq += 1;
             cleanup();
             var s = TOUR[step];
             showTab(s.tab);
-            await wait(160);
-            if (s.act) {
-                try { await s.act(); } catch (e) { /* the step still shows */ }
-            }
-            if (s.wait) await wait(s.wait);
-            if (s.leave) leaveStep = s.leave;
             counter.textContent = (step + 1) + ' / ' + TOUR.length;
             title.textContent = s.t;
             text.textContent = s.p;
@@ -2827,25 +2866,32 @@
             if (s.sym) glyphGroups(sample, s.sym);
             back.hidden = step === 0;
             next.textContent = step === TOUR.length - 1 ? 'خلصت' : 'التالي';
-            var node = null;
-            if (s.selNow) node = s.selNow();
-            if (!node && typeof s.sel === 'function') node = s.sel();
-            if (!node && ui.panels[s.tab]) node = ui.panels[s.tab].querySelector(s.sel);
-            current = node;
+            if (s.leave) leaveStep = s.leave;
+            var node = nodeFor(s);
             if (node && node.scrollIntoView) {
                 try { node.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { node.scrollIntoView(); }
             }
-            setTimeout(paint, 40);
-            busy = false;
+            paint();
+            var mine = tourSeq;
+            if (s.act) {
+                Promise.resolve().then(s.act).then(function () {
+                    if (mine !== tourSeq) return;
+                    var again = nodeFor(s);
+                    if (again && again.scrollIntoView) {
+                        try { again.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* keep going */ }
+                    }
+                    paint();
+                }).catch(function () { /* a step that fails still leaves the tour usable */ });
+            }
+            setTimeout(function () { if (mine === tourSeq) paint(); }, 260);
         };
 
         back.addEventListener('click', function () {
-            if (busy || step === 0) return;
+            if (step === 0) return;
             step -= 1;
             showStep();
         });
         next.addEventListener('click', function () {
-            if (busy) return;
             if (step === TOUR.length - 1) { close(); return; }
             step += 1;
             showStep();
