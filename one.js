@@ -2803,7 +2803,7 @@
             var node = null;
             if (s.selNow) node = s.selNow();
             if (!node && typeof s.sel === 'function') node = s.sel();
-            if (!node && ui.panels[s.tab]) node = ui.panels[s.tab].querySelector(s.sel);
+            if (!node && typeof s.sel === 'string' && ui.panels[s.tab]) node = ui.panels[s.tab].querySelector(s.sel);
             return node;
         };
 
