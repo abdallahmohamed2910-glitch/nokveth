@@ -209,7 +209,11 @@
 
     /* ---- الافتتاحية: the build's own opening, restored as it was ---- */
 
+    var SPLASH_SHOWN = false;
+
     function openSplash() {
+        if (SPLASH_SHOWN) return;
+        SPLASH_SHOWN = true;
         var intro = el('div', 'nk-intro');
         intro.setAttribute('role', 'presentation');
         intro.appendChild(el('div', 'nk-intro-veil'));
@@ -245,6 +249,8 @@
             if (intro.parentNode) intro.parentNode.removeChild(intro);
         }, 6900);
     }
+
+    openSplash();
 
     /* ---- the page ---- */
 
@@ -2662,7 +2668,6 @@
             readGlyphs().then(function () { fillLearn(); });
         }
         document.documentElement.classList.add('one-on');
-        openSplash();
         var hash = location.hash || '';
         if (hash.indexOf('#t=') === 0) {
             showTab('code');
