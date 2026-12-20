@@ -298,8 +298,8 @@
     }
 
     function keyCanvas(withPron) {
-        var W = 1240;
-        var H = 1960;
+        var W = 1080;
+        var H = 1900;
         var rows = keyRows();
         var all = [];
         rows.forEach(function (r) { r.letters.forEach(function (l) { all.push(l); }); });
@@ -309,99 +309,130 @@
             cv.height = H;
             var g = cv.getContext('2d');
 
-            g.fillStyle = '#0a0a0b';
+            /* warm black, lit in gold from above and in red through the middle */
+            g.fillStyle = '#120a08';
             g.fillRect(0, 0, W, H);
-            var glow = g.createRadialGradient(W / 2, H * 0.3, 60, W / 2, H * 0.3, W * 0.95);
-            glow.addColorStop(0, 'rgba(224, 52, 47, 0.14)');
-            glow.addColorStop(1, 'rgba(224, 52, 47, 0)');
-            g.fillStyle = glow;
+            var gold = g.createRadialGradient(W / 2, H * 0.28, 80, W / 2, H * 0.28, W * 0.9);
+            gold.addColorStop(0, 'rgba(201, 162, 74, 0.18)');
+            gold.addColorStop(0.55, 'rgba(201, 162, 74, 0.05)');
+            gold.addColorStop(1, 'rgba(201, 162, 74, 0)');
+            g.fillStyle = gold;
+            g.fillRect(0, 0, W, H);
+            var red = g.createRadialGradient(W / 2, H * 0.62, 60, W / 2, H * 0.62, W * 0.8);
+            red.addColorStop(0, 'rgba(232, 64, 47, 0.10)');
+            red.addColorStop(1, 'rgba(232, 64, 47, 0)');
+            g.fillStyle = red;
             g.fillRect(0, 0, W, H);
 
-            g.strokeStyle = 'rgba(224, 52, 47, 0.85)';
+            /* the frame: doubled gold, a diamond at each corner */
+            g.strokeStyle = '#c9a24a';
             g.lineWidth = 3;
-            g.strokeRect(40, 40, W - 80, H - 80);
-            g.strokeStyle = 'rgba(224, 52, 47, 0.28)';
+            g.strokeRect(32, 32, W - 64, H - 64);
+            g.strokeStyle = 'rgba(201, 162, 74, 0.45)';
             g.lineWidth = 1.5;
-            g.strokeRect(56, 56, W - 112, H - 112);
+            g.strokeRect(48, 48, W - 96, H - 96);
+            [[32, 32], [W - 32, 32], [32, H - 32], [W - 32, H - 32]].forEach(function (p) {
+                g.save();
+                g.translate(p[0], p[1]);
+                g.rotate(Math.PI / 4);
+                g.fillStyle = '#c9a24a';
+                g.fillRect(-7, -7, 14, 14);
+                g.strokeStyle = '#120a08';
+                g.lineWidth = 2;
+                g.strokeRect(-7, -7, 14, 14);
+                g.restore();
+            });
 
             g.textAlign = 'center';
             g.textBaseline = 'middle';
-            g.fillStyle = '#f6efe6';
-            g.font = '600 62px Aime, Georgia, serif';
-            try { g.letterSpacing = '16px'; } catch (e) { /* older engines */ }
-            g.fillText('NOKVETH', W / 2, 156);
+            g.fillStyle = '#f7edda';
+            g.font = '600 56px Aime, Georgia, serif';
+            try { g.letterSpacing = '18px'; } catch (e) { /* older engines */ }
+            g.fillText('NOKVETH', W / 2, 146);
             try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
-            g.fillStyle = 'rgba(232, 64, 47, .9)';
-            g.fillRect(W / 2 - 76, 202, 152, 2);
+            g.fillStyle = 'rgba(201, 162, 74, 0.85)';
+            g.fillRect(W / 2 - 72, 190, 144, 2);
+            g.direction = 'rtl';
+            g.fillStyle = 'rgba(201, 162, 74, 0.9)';
+            g.font = naskh(27);
+            g.fillText('المفتاح', W / 2, 224);
+            g.direction = 'ltr';
 
-
-            var left = 92;
-            var right = W - 92;
+            var left = 96;
+            var right = W - 96;
             var cols = 6;
             var cellW = (right - left) / cols;
             var top = 250;
-            var bottom = H - 128;
+            var bottom = H - 110;
             var blockH = (bottom - top) / rows.length;
+
+            /* glyph, then the letter, then its sound, with air before the rule */
+            var glyphH = 40;
+            var ls = 21;
+            var ps = 15;
+            var contentH = glyphH + 7 + ls + 4 + (withPron ? ps : 0);
 
             rows.forEach(function (row, ri) {
                 var y0 = top + blockH * ri;
 
-                /* the numbered circle at the right edge, the family name beside it */
+                /* the number in a gold ring, the family name beside it */
                 g.beginPath();
-                g.arc(right - 16, y0 + 20, 16, 0, Math.PI * 2);
-                g.fillStyle = '#e8402f';
-                g.fill();
-                g.fillStyle = '#fff6f2';
-                g.font = naskh(19);
-                g.fillText(String(row.n), right - 16, y0 + 21);
+                g.arc(right - 14, y0 + 22, 15, 0, Math.PI * 2);
+                g.strokeStyle = 'rgba(201, 162, 74, 0.8)';
+                g.lineWidth = 1.5;
+                g.stroke();
+                g.fillStyle = '#c9a24a';
+                g.font = naskh(18);
+                g.textAlign = 'center';
+                g.fillText(String(row.n), right - 14, y0 + 23);
 
                 g.direction = 'rtl';
                 g.textAlign = 'right';
-                g.fillStyle = 'rgba(246, 239, 230, .92)';
-                g.font = naskh(31);
-                g.fillText(row.name, right - 44, y0 + 21);
-                g.textAlign = 'center';
+                g.fillStyle = 'rgba(201, 162, 74, 0.95)';
+                g.font = naskh(28);
+                g.fillText(row.name, right - 38, y0 + 23);
                 g.direction = 'ltr';
+                g.textAlign = 'center';
 
-                /* the letters, right to left, on a fixed column grid */
-                var glyphH = withPron ? 54 : 68;
-                var ls = withPron ? 24 : 28;
-                var ps = 16;
-                var ly = y0 + 44;
+                var cy = y0 + blockH - 14 - 34 - contentH;
 
                 row.letters.forEach(function (letter, ci) {
                     var cx = right - cellW * (ci + 0.5);
                     var img = GLYPH_IMG[letter];
-                    var y = ly;
                     if (img) {
                         var gw = glyphH * (img.width / img.height);
-                        g.drawImage(img, cx - gw / 2, y, gw, glyphH);
+                        g.drawImage(img, cx - gw / 2, cy, gw, glyphH);
                     }
-                    y += glyphH + 8;
+                    var y = cy + glyphH + 7;
                     g.direction = 'rtl';
-                    g.fillStyle = 'rgba(214, 206, 197, .92)';
+                    g.fillStyle = 'rgba(247, 237, 218, 0.95)';
                     g.font = naskh(ls);
                     g.fillText(letter, cx, y + ls / 2);
                     if (withPron) {
-                        y += ls + 4;
-                        g.fillStyle = 'rgba(246, 239, 230, .45)';
-                        g.font = naskh(19);
-                        g.fillText(SAY[letter] || '', cx, y + ps / 2);
+                        g.fillStyle = 'rgba(201, 162, 74, 0.75)';
+                        g.font = naskh(ps);
+                        g.fillText(SAY[letter] || '', cx, y + ls + 4 + ps / 2);
                     }
                     g.direction = 'ltr';
                 });
 
-                /* a hairline between one family and the next */
+                /* the rule sits well below the sound, a separator between families */
                 if (ri < rows.length - 1) {
-                    var dy = y0 + blockH - 10;
-                    g.strokeStyle = 'rgba(246, 239, 230, .13)';
+                    g.strokeStyle = 'rgba(201, 162, 74, 0.18)';
                     g.lineWidth = 1;
                     g.beginPath();
-                    g.moveTo(left, dy);
-                    g.lineTo(right, dy);
+                    g.moveTo(left, y0 + blockH - 14);
+                    g.lineTo(right, y0 + blockH - 14);
                     g.stroke();
                 }
             });
+
+            g.textAlign = 'center';
+            g.fillStyle = 'rgba(201, 162, 74, 0.55)';
+            g.font = '500 15px Aime, Georgia, serif';
+            try { g.letterSpacing = '7px'; } catch (e) { /* older engines */ }
+            g.fillText('NOKVETH CIPHER', W / 2, H - 58);
+            try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
 
             return cv;
         });
