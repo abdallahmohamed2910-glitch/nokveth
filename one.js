@@ -2253,126 +2253,189 @@
     }
 
     /* the achievement card: solved, in how long, with the word and the answer */
+    /* the achievement: a more formal poster than the site's own card —
+       a gold-and-red double frame, the cipher it showed, and the answer under it */
     function achieveCanvas(word, answer, seconds, name) {
         var W = 1080;
         var H = 1350;
         var list = words(word);
         var letters = [];
         list.forEach(function (w) { w.split('').forEach(function (c) { if (letters.indexOf(c) < 0) letters.push(c); }); });
-
         if (letters.indexOf('/') < 0) letters.push('/');
+
+        function panel(g, x, y, w, h) {
+            var r = 20;
+            g.beginPath();
+            g.moveTo(x + r, y);
+            g.lineTo(x + w - r, y);
+            g.quadraticCurveTo(x + w, y, x + w, y + r);
+            g.lineTo(x + w, y + h - r);
+            g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            g.lineTo(x + r, y + h);
+            g.quadraticCurveTo(x, y + h, x, y + h - r);
+            g.lineTo(x, y + r);
+            g.quadraticCurveTo(x, y, x + r, y);
+            g.closePath();
+            g.fillStyle = 'rgba(255, 255, 255, 0.028)';
+            g.fill();
+            g.strokeStyle = 'rgba(201, 162, 74, 0.26)';
+            g.lineWidth = 1.5;
+            g.stroke();
+        }
+
+        function ornament(g, x, y, s) {
+            g.save();
+            g.translate(x, y);
+            g.rotate(Math.PI / 4);
+            g.fillStyle = 'rgba(201, 162, 74, 0.9)';
+            g.fillRect(-s / 2, -s / 2, s, s);
+            g.restore();
+        }
+
         return Promise.all(letters.map(loadGlyph)).then(function () {
             var c = document.createElement('canvas');
             c.width = W;
             c.height = H;
             var g = c.getContext('2d');
-            posterFrame(g, W, H);
+
+            g.fillStyle = '#08080a';
+            g.fillRect(0, 0, W, H);
+            var warm = g.createRadialGradient(W / 2, 120, 40, W / 2, 120, W * 0.9);
+            warm.addColorStop(0, 'rgba(201, 162, 74, 0.12)');
+            warm.addColorStop(1, 'rgba(201, 162, 74, 0)');
+            g.fillStyle = warm;
+            g.fillRect(0, 0, W, H);
+            var red = g.createRadialGradient(W / 2, H * 0.55, 60, W / 2, H * 0.55, W * 0.85);
+            red.addColorStop(0, 'rgba(224, 52, 47, 0.15)');
+            red.addColorStop(1, 'rgba(224, 52, 47, 0)');
+            g.fillStyle = red;
+            g.fillRect(0, 0, W, H);
+
+            g.strokeStyle = 'rgba(201, 162, 74, 0.72)';
+            g.lineWidth = 2.5;
+            g.strokeRect(44, 44, W - 88, H - 88);
+            g.strokeStyle = 'rgba(232, 64, 47, 0.42)';
+            g.lineWidth = 1;
+            g.strokeRect(62, 62, W - 124, H - 124);
+            ornament(g, 44, 44, 13);
+            ornament(g, W - 44, 44, 13);
+            ornament(g, 44, H - 44, 13);
+            ornament(g, W - 44, H - 44, 13);
 
             g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.direction = 'ltr';
+            g.fillStyle = 'rgba(246, 239, 230, 0.92)';
+            g.font = '600 46px Aime, Georgia, serif';
+            try { g.letterSpacing = '17px'; } catch (e) { /* older engines */ }
+            g.fillText('NOKVETH', W / 2, 148);
+            try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
+            g.fillStyle = 'rgba(201, 162, 74, 0.85)';
+            g.fillRect(W / 2 - 92, 188, 184, 2);
+
             g.direction = 'rtl';
-            g.fillStyle = 'rgba(246, 239, 230, 0.72)';
-            g.font = naskh(34);
-            g.fillText('تم حل التحدي', W / 2, 292);
+            g.shadowColor = 'rgba(224, 52, 47, 0.55)';
+            g.shadowBlur = 26;
+            g.fillStyle = '#fdf7f0';
+            g.font = naskh(58);
+            g.fillText('تم حل تحدي نوكفيث', W / 2, 262);
+            g.shadowBlur = 0;
+            g.shadowColor = 'transparent';
 
             var mins = Math.floor(seconds / 60);
             var secs = seconds % 60;
-            var clock = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+            var clockText = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+            g.direction = 'ltr';
             g.fillStyle = '#f6efe6';
-            g.font = '600 96px Aime, Georgia, serif';
-            try { g.letterSpacing = '6px'; } catch (e) { /* older engines */ }
-            g.fillText(clock, W / 2, 392);
+            g.font = '600 104px Aime, Georgia, serif';
+            try { g.letterSpacing = '8px'; } catch (e) { /* older engines */ }
+            g.fillText(clockText, W / 2, 372);
             try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
+            g.fillStyle = 'rgba(201, 162, 74, 0.32)';
+            g.fillRect(W / 2 - 260, 438, 520, 1);
 
-            var maxW = W - 260;
-            if (word.length > 40) {
-                g.direction = 'rtl';
-                g.textAlign = 'center';
-                g.fillStyle = '#f6efe6';
-                var fs = 40;
-                g.font = naskh(fs);
-                var parts = word.split(/\s+/);
-                var row = '';
-                var rows = [];
-                parts.forEach(function (piece) {
-                    var t = row ? row + ' ' + piece : piece;
-                    if (g.measureText(t).width > maxW && row) { rows.push(row); row = piece; } else { row = t; }
-                });
-                if (row) rows.push(row);
-                while (fs > 20 && rows.length * fs * 1.5 > 400) {
-                    fs -= 2;
-                    g.font = naskh(fs);
-                    rows = [];
-                    row = '';
-                    parts.forEach(function (piece) {
-                        var t = row ? row + ' ' + piece : piece;
-                        if (g.measureText(t).width > maxW && row) { rows.push(row); row = piece; } else { row = t; }
-                    });
-                    if (row) rows.push(row);
-                }
-                var startY = 470 + Math.max(0, (520 - rows.length * fs * 1.5) / 2);
-                rows.forEach(function (r, i) { g.fillText(r, W / 2, startY + i * fs * 1.5 + fs / 2); });
-                g.textAlign = 'center';
-            } else {
-                var size = 108;
-                var lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
-                while (size > 24 && lines.length * size * 1.34 > 380) {
-                    size -= 4;
-                    lines = layoutGlyphs(list, maxW, size, 0.11, 0.5);
-                }
-                var blockH = lines.length * size * 1.34;
-                var y = 500 + Math.max(0, (380 - blockH) / 2) + size * 0.67;
-                lines.forEach(function (line) {
-                    var x = W / 2 + line.w / 2;
-                    line.items.forEach(function (item) {
-                        x -= item.w;
-                        if (item.sep) {
-                            drawWordSep(g, x + item.w / 2, y, size);
-                        } else if (!item.gap) {
-                            var img = GLYPH_IMG[item.ch];
-                            if (img) {
-                                var h = size;
-                                var w = h * (img.width / img.height);
-                                g.drawImage(img, x, y - h / 2, w, h);
-                            }
-                        }
-                    });
-                    y += size * 1.34;
-                });
-            }
-
+            /* the cipher it showed */
+            panel(g, 96, 470, W - 192, 356);
             g.direction = 'rtl';
+            g.textAlign = 'right';
+            g.fillStyle = 'rgba(201, 162, 74, 0.85)';
+            g.font = naskh(28);
+            g.fillText('الشفرة', W - 132, 508);
+
+            var maxW = W - 240;
+            var size = 104;
+            var lines = layoutGlyphs(list, maxW, size, 0.18, 0.55);
+            while (size > 24 && (lines.length > 4 || lines.length * size * 1.45 > 250)) {
+                size -= 4;
+                lines = layoutGlyphs(list, maxW, size, 0.18, 0.55);
+            }
+            var blockH = lines.length * size * 1.45;
+            var gy = 545 + Math.max(0, (250 - blockH) / 2) + size * 0.65;
+            lines.forEach(function (line) {
+                var x = W / 2 + line.w / 2;
+                line.items.forEach(function (item) {
+                    x -= item.w;
+                    if (item.sep) {
+                        drawWordSep(g, x + item.w / 2, gy, size);
+                    } else if (!item.gap) {
+                        var img = GLYPH_IMG[item.ch];
+                        if (img) {
+                            var h = size;
+                            var w = h * (img.width / img.height);
+                            g.drawImage(img, x, gy - h / 2, w, h);
+                        }
+                    }
+                });
+                gy += size * 1.45;
+            });
+
+            /* the answer */
+            panel(g, 96, 848, W - 192, 254);
+            g.direction = 'rtl';
+            g.textAlign = 'right';
+            g.fillStyle = 'rgba(201, 162, 74, 0.85)';
+            g.font = naskh(28);
+            g.fillText('الإجابة', W - 132, 886);
+
             g.textAlign = 'center';
             g.fillStyle = '#f6efe6';
-            if (word.length <= 40) {
-                var ws = 44;
-                g.font = naskh(ws);
-                while (ws > 20 && g.measureText(word).width > W - 320) {
-                    ws -= 2;
-                    g.font = naskh(ws);
-                }
-                g.fillText(word, W / 2, 960);
+            var fs = 54;
+            var rows = [];
+            function wrap(fontSize) {
+                g.font = naskh(fontSize);
+                var parts = String(word || '').split(/\s+/);
+                var row = '';
+                rows = [];
+                parts.forEach(function (piece) {
+                    var t = row ? row + ' ' + piece : piece;
+                    if (g.measureText(t).width > W - 300 && row) { rows.push(row); row = piece; } else { row = t; }
+                });
+                if (row) rows.push(row);
             }
+            wrap(fs);
+            while (fs > 24 && rows.length * fs * 1.45 > 170) { fs -= 2; wrap(fs); }
+            var aH = rows.length * fs * 1.45;
+            var ay = 916 + Math.max(0, (170 - aH) / 2) + fs * 0.7;
+            rows.forEach(function (r) {
+                g.fillText(r, W / 2, ay);
+                ay += fs * 1.45;
+            });
 
-            var sameAsWord = normalize(answer || '').replace(/\s+/g, '') === normalize(word || '').replace(/\s+/g, '');
-            if (answer && !sameAsWord) {
-                var arabicAnswer = /[\u0600-\u06FF]/.test(answer);
-                g.fillStyle = 'rgba(246, 239, 230, 0.6)';
-                g.direction = arabicAnswer ? 'rtl' : 'ltr';
-                g.font = arabicAnswer ? naskh(30) : '26px ui-monospace, Menlo, monospace';
-                var as = arabicAnswer ? 30 : 26;
-                while (as > 14 && g.measureText(answer).width > W - 260) {
-                    as -= 2;
-                    g.font = arabicAnswer ? naskh(as) : as + 'px ui-monospace, Menlo, monospace';
-                }
-                g.fillText(answer, W / 2, 1016);
+            /* signature + the small mark at the foot */
+            g.fillStyle = 'rgba(201, 162, 74, 0.28)';
+            g.fillRect(W / 2 - 110, 1152, 220, 1);
+            if (name) {
                 g.direction = 'rtl';
+                g.fillStyle = 'rgba(201, 162, 74, 0.92)';
+                g.font = naskh(38);
+                g.fillText(name, W / 2, 1196);
             }
-
-            g.fillStyle = 'rgba(246, 239, 230, 0.18)';
-            g.fillRect(W / 2 - 150, 1090, 300, 1);
-            g.fillStyle = '#f6efe6';
-            g.font = naskh(40);
-            g.fillText(name || '', W / 2, 1150);
+            g.direction = 'ltr';
+            g.fillStyle = 'rgba(246, 239, 230, 0.34)';
+            g.font = '500 22px Aime, Georgia, serif';
+            try { g.letterSpacing = '8px'; } catch (e) { /* older engines */ }
+            g.fillText('NOKVETH CIPHER', W / 2, 1258);
+            try { g.letterSpacing = '0px'; } catch (e) { /* older engines */ }
 
             return c.toDataURL('image/png');
         });
